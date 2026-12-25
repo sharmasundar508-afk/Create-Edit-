@@ -40,7 +40,13 @@ object LocalMediaFactory {
             mimeType.contains("png") -> "png"
             mimeType.contains("webp") -> "webp"
             isImage -> "jpg"
-            else -> "mp4"
+            mimeType.contains("webm") -> "webm"
+            mimeType.contains("matroska") || mimeType.contains("mkv") -> "mkv"
+            mimeType.contains("quicktime") || mimeType.contains("mov") -> "mov"
+            mimeType.contains("3gpp") -> "3gp"
+            else -> displayName.substringAfterLast('.', "mp4")
+                .lowercase()
+                .takeIf { it in setOf("mp4", "mov", "mkv", "webm", "3gp", "m4v") } ?: "mp4"
         }
 
         val mediaDir = File(context.filesDir, "media_cache").apply { mkdirs() }

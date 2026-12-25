@@ -161,20 +161,20 @@ private enum class ThumbStudioTab(val label: String) {
     TEMPLATES("Templates"),
     BACKGROUND("BG"),
     TEXT("Text"),
-    ASSETS("1M+ Assets"),
+    ASSETS("Stickers"),
     LAYERS("Layers")
 }
 
-private val TsBg = Color(0xFF070B12)
-private val TsSurface = Color(0xFF101724)
-private val TsCard = Color(0xFF172133)
-private val TsBorder = Color(0xFF28374E)
-private val TsCyan = Color(0xFF00E5FF)
+private val TsBg = Color(0xFFFFFFFF)
+private val TsSurface = Color(0xFFF7F8FA)
+private val TsCard = Color(0xFFF0F2F5)
+private val TsBorder = Color(0xFFD9DEE5)
+private val TsCyan = Color(0xFF00C4D8)
 private val TsPink = Color(0xFFEC4899)
-private val TsGold = Color(0xFFFACC15)
-private val TsGreen = Color(0xFF10B981)
-private val TsText = Color(0xFFF8FAFC)
-private val TsMuted = Color(0xFF94A3B8)
+private val TsGold = Color(0xFFD97706)
+private val TsGreen = Color(0xFF059669)
+private val TsText = Color(0xFF111318)
+private val TsMuted = Color(0xFF525866)
 
 /**
  * Full Canva-style Thumbnail Studio for YouTube, Shorts, Reels & Instagram.
@@ -252,21 +252,33 @@ fun ThumbnailStudioScreen(
     }
 
     fun applyTemplate(tpl: ThumbnailBgTemplate) {
-        bgBitmap = null
         bgTopHex = tpl.colorTop
         bgBottomHex = tpl.colorBottom
-        val headStyle = MegaTextStyleCatalog.allStyles.firstOrNull {
-            it.category.contains(tpl.category, ignoreCase = true)
-        } ?: defaultHeadlineStyle
-        val subStyle = defaultSubStyle.copy(fillHex = tpl.accentHex)
-        layers.clear()
-        val head = ThumbLayer.TextLayer(text = tpl.sampleHeadline, style = headStyle, fontSizeRatio = 0.11f, xNorm = 0.5f, yNorm = 0.42f)
-        val sub = ThumbLayer.TextLayer(text = tpl.sampleSubline, style = subStyle, fontSizeRatio = 0.068f, xNorm = 0.5f, yNorm = 0.63f)
-        layers.add(head)
-        layers.add(sub)
-        selectedLayerId = head.id
+        val resId = tpl.drawableResId
+        if (resId != null) {
+            scope.launch {
+                val decoded = withContext(Dispatchers.IO) { decodeScaledResBitmap(context, resId, 1600) }
+                bgBitmap = decoded
+            }
+        } else {
+            bgBitmap = null
+        }
+        if (tpl.sampleHeadline.isNotBlank()) {
+            val headStyle = MegaTextStyleCatalog.allStyles.firstOrNull {
+                it.category.contains(tpl.category, ignoreCase = true)
+            } ?: defaultHeadlineStyle
+            val subStyle = defaultSubStyle.copy(fillHex = tpl.accentHex)
+            layers.clear()
+            val head = ThumbLayer.TextLayer(text = tpl.sampleHeadline, style = headStyle, fontSizeRatio = 0.11f, xNorm = 0.5f, yNorm = 0.42f)
+            layers.add(head)
+            if (tpl.sampleSubline.isNotBlank()) {
+                val sub = ThumbLayer.TextLayer(text = tpl.sampleSubline, style = subStyle, fontSizeRatio = 0.068f, xNorm = 0.5f, yNorm = 0.63f)
+                layers.add(sub)
+            }
+            selectedLayerId = head.id
+        }
         statusIsError = false
-        statusMessage = "Applied template: ${tpl.name}"
+        statusMessage = "Applied ${tpl.name}"
     }
 
     Column(
@@ -300,9 +312,9 @@ fun ThumbnailStudioScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "$totalMaterialLabel+ assets • ${activeFormat.widthPx}×${activeFormat.heightPx}",
+                    text = "${activeFormat.shortLabel} • ${activeFormat.widthPx}×${activeFormat.heightPx}",
                     color = TsCyan,
-                    fontSize = 10.sp,
+                    fontSize = 10.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -591,10 +603,17 @@ fun ThumbnailStudioScreen(
                         statusIsError = false
                         statusMessage = "Background photo cleared."
                     },
-                    onSelectGradient = { top, bot ->
-                        bgBitmap = null
-                        bgTopHex = top
-                        bgBottomHex = bot
+                    onSelectBackground = { tpl ->
+                        bgTopHex = tpl.colorTop
+                        bgBottomHex = tpl.colorBottom
+                        val resId = tpl.drawableResId
+                        if (resId != null) {
+                            scope.launch {
+                                bgBitmap = withContext(Dispatchers.IO) { decodeScaledResBitmap(context, resId, 1600) }
+                            }
+                        } else {
+                            bgBitmap = null
+                        }
                     },
                     onVignetteChange = { bgVignette = it }
                 )
@@ -684,7 +703,7 @@ fun ThumbnailStudioScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF05080F))
+                .background(Color(0xFFF7F8FA))
                 .border(0.6.dp, TsBorder)
                 .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
@@ -725,8 +744,40 @@ fun ThumbnailStudioScreen(
 
 @Composable
 private fun TemplatesBrowserTab(onApplyTemplate: (ThumbnailBgTemplate) -> Unit) {
+    var selectedCat by remember { mutableStateOf("All") }
+    val filtered = remember(selectedCat) {
+        if (selectedCat == "All") ThumbnailMaterialCatalog.backgrounds
+        else ThumbnailMaterialCatalog.backgrounds.filter { it.category.equals(selectedCat, ignoreCase = true) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("One-Tap Viral Templates", color = TsText, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ThumbnailMaterialCatalog.backgroundCategories.forEach { cat ->
+                val active = selectedCat == cat
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (active) TsCyan else TsCard)
+                        .border(0.8.dp, if (active) TsCyan else TsBorder, RoundedCornerShape(8.dp))
+                        .clickable { selectedCat = cat }
+                        .padding(horizontal = 10.dp)
+                ) {
+                    Text(
+                        text = cat,
+                        color = if (active) Color(0xFF0A0A0C) else TsText,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
         LazyHorizontalGrid(
             rows = GridCells.Fixed(2),
             modifier = Modifier
@@ -735,23 +786,39 @@ private fun TemplatesBrowserTab(onApplyTemplate: (ThumbnailBgTemplate) -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(ThumbnailMaterialCatalog.backgrounds, key = { it.id }) { tpl ->
+            items(filtered, key = { it.id }) { tpl ->
                 Box(
                     modifier = Modifier
-                        .width(136.dp)
+                        .width(126.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Brush.verticalGradient(listOf(Color(tpl.colorTop), Color(tpl.colorBottom))))
-                        .border(1.dp, Color(tpl.accentHex).copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                        .border(1.dp, TsBorder, RoundedCornerShape(12.dp))
                         .clickable { onApplyTemplate(tpl) }
-                        .padding(8.dp)
                         .testTag("thumb_tpl_${tpl.id}")
                 ) {
-                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                        Text(tpl.category.uppercase(Locale.US), color = Color(tpl.accentHex), fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold)
-                        Column {
-                            Text(tpl.sampleHeadline, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(tpl.name, color = TsMuted, fontSize = 9.sp, maxLines = 1)
-                        }
+                    if (tpl.drawableResId != null) {
+                        Image(
+                            painter = androidx.compose.ui.res.painterResource(id = tpl.drawableResId),
+                            contentDescription = tpl.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0A0A0C))))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = tpl.name,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -766,9 +833,14 @@ private fun BackgroundDesignerTab(
     vignette: Float,
     onPickPhoto: () -> Unit,
     onClearPhoto: () -> Unit,
-    onSelectGradient: (Long, Long) -> Unit,
+    onSelectBackground: (ThumbnailBgTemplate) -> Unit,
     onVignetteChange: (Float) -> Unit
 ) {
+    var selectedCat by remember { mutableStateOf("All") }
+    val filtered = remember(selectedCat) {
+        if (selectedCat == "All") ThumbnailMaterialCatalog.backgrounds
+        else ThumbnailMaterialCatalog.backgrounds.filter { it.category.equals(selectedCat, ignoreCase = true) }
+    }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -776,7 +848,7 @@ private fun BackgroundDesignerTab(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = onPickPhoto,
-                colors = ButtonDefaults.buttonColors(containerColor = TsCyan, contentColor = Color(0xFF041016)),
+                colors = ButtonDefaults.buttonColors(containerColor = TsCyan, contentColor = Color(0xFF0A0A0C)),
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("thumb_bg_pick_photo")
             ) {
                 Icon(Icons.Filled.Image, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -790,19 +862,49 @@ private fun BackgroundDesignerTab(
                 Text("Reset BG", color = TsText, fontSize = 11.5.sp)
             }
         }
-        Text("Studio Gradients", color = TsText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ThumbnailMaterialCatalog.backgroundCategories.forEach { cat ->
+                val active = selectedCat == cat
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (active) TsCyan else TsCard)
+                        .clickable { selectedCat = cat }
+                        .padding(horizontal = 10.dp)
+                ) {
+                    Text(cat, color = if (active) Color(0xFF0A0A0C) else TsText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ThumbnailMaterialCatalog.backgrounds, key = { "grad_${it.id}" }) { tpl ->
+            items(filtered, key = { "grad_${it.id}" }) { tpl ->
                 val active = bgTopHex == tpl.colorTop && bgBottomHex == tpl.colorBottom
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .size(54.dp)
+                        .size(58.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Brush.verticalGradient(listOf(Color(tpl.colorTop), Color(tpl.colorBottom))))
                         .border(if (active) 2.dp else 1.dp, if (active) TsCyan else TsBorder, RoundedCornerShape(12.dp))
-                        .clickable { onSelectGradient(tpl.colorTop, tpl.colorBottom) }
-                )
+                        .clickable { onSelectBackground(tpl) }
+                ) {
+                    if (tpl.drawableResId != null) {
+                        Image(
+                            painter = androidx.compose.ui.res.painterResource(id = tpl.drawableResId),
+                            contentDescription = tpl.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
             }
         }
         Text("Focus Vignette: ${(vignette * 100).roundToInt()}%", color = TsMuted, fontSize = 11.sp)
@@ -930,7 +1032,7 @@ private fun MillionMaterialsVaultTab(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search $totalMaterialLabel+ materials (108 categories)...", color = TsMuted, fontSize = 10.5.sp) },
+            placeholder = { Text("Search stickers & elements...", color = TsMuted, fontSize = 11.sp) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TsCyan, modifier = Modifier.size(16.dp)) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -1121,6 +1223,20 @@ private fun decodeScaledBgBitmap(context: Context, uri: Uri): Bitmap? = runCatch
     }
 }.getOrNull()
 
+private fun decodeScaledResBitmap(context: Context, resId: Int, maxDimPx: Int): Bitmap? = try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeResource(context.resources, resId, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+    else {
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimPx || bounds.outHeight / sample > maxDimPx) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeResource(context.resources, resId, opts)
+    }
+} catch (_: Throwable) {
+    null
+}
+
 private fun renderAndSaveThumbnailPng(
     context: Context,
     format: ThumbnailCanvasFormat,
@@ -1130,9 +1246,17 @@ private fun renderAndSaveThumbnailPng(
     vignette: Float,
     layers: List<ThumbLayer>
 ): Uri? {
-    val w = format.widthPx
-    val h = format.heightPx
-    val out = runCatching { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+    val out = try {
+        Bitmap.createBitmap(format.widthPx, format.heightPx, Bitmap.Config.ARGB_8888)
+    } catch (_: Throwable) {
+        try {
+            Bitmap.createBitmap((format.widthPx * 3) / 4, (format.heightPx * 3) / 4, Bitmap.Config.ARGB_8888)
+        } catch (_: Throwable) {
+            null
+        }
+    } ?: return null
+    val w = out.width
+    val h = out.height
     val resolver = context.contentResolver
     var insertedUri: Uri? = null
     return try {

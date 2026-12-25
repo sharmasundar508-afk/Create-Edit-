@@ -100,7 +100,9 @@ import com.example.model.QualityEnhancePreset
 import com.example.model.RelightConfig
 import com.example.model.RetouchConfig
 import com.example.model.SpeedCurveConfig
+import com.example.model.StabilizationConfig
 import com.example.model.StabilizationPreset
+import com.example.model.VideoInpaintConfig
 import com.example.model.StarterProjectTemplate
 import com.example.model.StickerOverlayItem
 import com.example.model.StickerPreset
@@ -114,6 +116,7 @@ import com.example.model.TextDepthLayer
 import com.example.model.TextOverlayItem
 import com.example.model.TextTitleFont
 import com.example.model.Transform3DConfig
+import com.example.model.TransformKeyframe
 import com.example.model.TransitionConfig
 import com.example.model.TransitionEasing
 import com.example.model.TransitionPreset
@@ -167,6 +170,7 @@ data class EditorUiState(
     val eyedropperFrameBitmap: Bitmap? = null,
     val activeTool: EditorTool? = null,
     val isPlaying: Boolean = false,
+    val usingFallbackPlayer: Boolean = false,
     val playheadMs: Long = 0L,
     val isFullscreenPreview: Boolean = false,
     val showExportSheet: Boolean = false,
@@ -247,6 +251,8 @@ data class EditorUiState(
     val captionProgressLabel: String? = null,
     val isTranslatingCaptions: Boolean = false,
     val showAiStudio: Boolean = false,
+    val aiStudioInitialTabIndex: Int = 0,
+    val showImageToVideoSheet: Boolean = false,
     val showAiAssistant: Boolean = false,
     val showCacheManager: Boolean = false,
     val showCoverEditorDialog: Boolean = false,
@@ -366,8 +372,134 @@ class EditorViewModel(
     }
 
     private var _compositionPlayer: CompositionPlayer? = null
+    private var _fallbackExoPlayer: ExoPlayer? = null
+    private var pendingAutoPlayAfterRebuild: Boolean = false
+    private var compositionClipStartOffsets: List<Long> = emptyList()
+    @Volatile
+    private var compositionRenderedFirstFrame: Boolean = false
+    private var firstFrameWatchdogJob: Job? = null
+    private var forceFallbackForSession: Boolean = false
+
     val compositionPlayer: Player?
-        get() = getOrCreateCompositionPlayer()
+        get() = activePreviewPlayer
+
+    val activePreviewPlayer: Player?
+        get() = if (_uiState.value.usingFallbackPlayer) {
+            getOrCreateFallbackExoPlayer()
+        } else {
+            getOrCreateCompositionPlayer() ?: getOrCreateFallbackExoPlayer()
+        }
+
+    private fun getOrCreateFallbackExoPlayer(): ExoPlayer? {
+        val existing = _fallbackExoPlayer
+        if (existing != null) return existing
+        val created = runCatching {
+            val renderersFactory = androidx.media3.exoplayer.DefaultRenderersFactory(appContext)
+                .setEnableDecoderFallback(true)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build()
+            ExoPlayer.Builder(appContext, renderersFactory)
+                .setAudioAttributes(audioAttrs, true)
+                .build()
+        }.getOrNull() ?: return null
+
+        return created.apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (!_uiState.value.usingFallbackPlayer) return
+                    val syncedPos = _playheadMsFlow.value
+                    _uiState.update {
+                        if (!isPlaying) it.copy(isPlaying = false, playheadMs = syncedPos)
+                        else it.copy(isPlaying = true)
+                    }
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (!_uiState.value.usingFallbackPlayer) return
+                    if (playbackState == Player.STATE_ENDED) {
+                        runCatching {
+                            seekTo(0, 0L)
+                            pause()
+                        }
+                        _playheadMsFlow.value = 0L
+                        _uiState.update { it.copy(isPlaying = false, playheadMs = 0L) }
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    if (!_uiState.value.usingFallbackPlayer) return
+                    _uiState.update { it.copy(isPlaying = false) }
+                    showMessage("Playback error: ${error.localizedMessage ?: "Unsupported clip format"}")
+                }
+            })
+        }.also { _fallbackExoPlayer = it }
+    }
+
+    private fun activateFallbackExoPlayer(
+        project: StudioProject,
+        targetPlayheadMs: Long,
+        autoPlay: Boolean
+    ) {
+        if (project.clips.isEmpty()) return
+        runCatching { _compositionPlayer?.pause() }
+        val exo = getOrCreateFallbackExoPlayer() ?: run {
+            _uiState.update { it.copy(isPlaying = false) }
+            showMessage("Video preview player is unavailable on this device.")
+            return
+        }
+        val mediaItems = mutableListOf<MediaItem>()
+        val offsets = mutableListOf<Long>()
+        var cursor = 0L
+        project.clips.forEach { clip ->
+            offsets.add(cursor)
+            val uriStr = clip.playbackUriString
+            val builder = MediaItem.Builder().setUri(Uri.parse(uriStr))
+            if (clip.isImage) {
+                builder.setImageDurationMs(clip.editedDurationMs.coerceAtLeast(500L))
+            } else {
+                val safeStart = clip.trimStartMs.coerceAtLeast(0L)
+                val safeEnd = clip.trimEndMs.coerceAtLeast(safeStart + 300L)
+                val isTrimmed = safeStart > 20L || (clip.sourceDurationMs > 300L && safeEnd < clip.sourceDurationMs - 80L)
+                if (isTrimmed) {
+                    builder.setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(safeStart)
+                            .setEndPositionMs(safeEnd)
+                            .build()
+                    )
+                }
+            }
+            mediaItems.add(builder.build())
+            cursor += clip.editedDurationMs.coerceAtLeast(1L)
+        }
+        compositionClipStartOffsets = offsets
+        var targetIndex = 0
+        var targetLocalMs = 0L
+        val clamped = targetPlayheadMs.coerceIn(0L, project.totalDurationMs.coerceAtLeast(0L))
+        for (i in offsets.indices) {
+            val start = offsets[i]
+            val end = if (i + 1 < offsets.size) offsets[i + 1] else Long.MAX_VALUE
+            if (clamped in start until end) {
+                targetIndex = i
+                targetLocalMs = (clamped - start).coerceAtLeast(0L)
+                break
+            }
+        }
+        _uiState.update { it.copy(usingFallbackPlayer = true) }
+        runCatching {
+            exo.setMediaItems(mediaItems, targetIndex, targetLocalMs)
+            val selClip = project.clips.getOrNull(targetIndex)
+            exo.volume = if (selClip?.isMuted == true) 0f else (selClip?.volume ?: 1f).coerceIn(0f, 1f)
+            exo.prepare()
+            exo.playWhenReady = autoPlay
+        }.onFailure { err ->
+            _uiState.update { it.copy(isPlaying = false) }
+            showMessage("Could not play video: ${err.localizedMessage ?: "Unsupported format"}")
+        }
+    }
 
     private fun getOrCreateCompositionPlayer(): CompositionPlayer? {
         val existing = _compositionPlayer
@@ -391,6 +523,7 @@ class EditorViewModel(
             repeatMode = Player.REPEAT_MODE_OFF
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (_uiState.value.usingFallbackPlayer) return
                     val syncedPos = _playheadMsFlow.value
                     _uiState.update {
                         if (!isPlaying) it.copy(isPlaying = false, playheadMs = syncedPos)
@@ -399,6 +532,7 @@ class EditorViewModel(
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (_uiState.value.usingFallbackPlayer) return
                     if (playbackState == Player.STATE_ENDED) {
                         runCatching {
                             seekTo(0L)
@@ -409,9 +543,29 @@ class EditorViewModel(
                     }
                 }
 
+                override fun onRenderedFirstFrame() {
+                    if (_uiState.value.usingFallbackPlayer) return
+                    compositionRenderedFirstFrame = true
+                    firstFrameWatchdogJob?.cancel()
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
-                    _uiState.update { it.copy(isPlaying = false) }
-                    showMessage("Playback error: ${error.localizedMessage ?: "Unsupported clip format"}")
+                    if (_uiState.value.usingFallbackPlayer) return
+                    firstFrameWatchdogJob?.cancel()
+                    forceFallbackForSession = true
+                    // Seamless automatic fallback to standard hardware-compatible ExoPlayer on real phones!
+                    val state = _uiState.value
+                    if (state.project.clips.isNotEmpty()) {
+                        activateFallbackExoPlayer(
+                            project = state.project,
+                            targetPlayheadMs = _playheadMsFlow.value,
+                            autoPlay = state.isPlaying || pendingAutoPlayAfterRebuild
+                        )
+                        pendingAutoPlayAfterRebuild = false
+                    } else {
+                        _uiState.update { it.copy(isPlaying = false) }
+                        showMessage("Playback error: ${error.localizedMessage ?: "Unsupported clip format"}")
+                    }
                 }
             })
         }.also { _compositionPlayer = it }
@@ -832,21 +986,32 @@ class EditorViewModel(
         playheadPollingJob = viewModelScope.launch(safeCoroutineHandler) {
             var lastEmittedPos = -1L
             while (isActive) {
-                val player = _compositionPlayer
+                val usingFallback = _uiState.value.usingFallbackPlayer
+                val player: Player? = if (usingFallback) _fallbackExoPlayer else _compositionPlayer
                 val clips = _uiState.value.project.clips
                 val isPlayingNow = runCatching { player != null && player.isPlaying }.getOrDefault(false)
                 if (player != null && isPlayingNow && clips.isNotEmpty()) {
                     runCatching {
-                        val pos = player.currentPosition.coerceAtLeast(0L)
+                        val pos = if (usingFallback) {
+                            val idx = player.currentMediaItemIndex.coerceIn(0, (compositionClipStartOffsets.size - 1).coerceAtLeast(0))
+                            val baseOffset = compositionClipStartOffsets.getOrNull(idx) ?: 0L
+                            (baseOffset + player.currentPosition.coerceAtLeast(0L)).coerceAtLeast(0L)
+                        } else {
+                            player.currentPosition.coerceAtLeast(0L)
+                        }
                         var cursor = 0L
                         var targetSpeed = 1.0f
                         for (clip in clips) {
                             val dur = clip.editedDurationMs.coerceAtLeast(1L)
                             val end = cursor + dur
                             if (pos in cursor..end) {
-                                // Constant/effective clip speed is already baked into Media3 Composition
-                                // (identical to MP4 export), so only apply relative modulation for active speed curves!
-                                if (clip.speedCurve.isActive && !clip.isImage) {
+                                if (usingFallback) {
+                                    targetSpeed = if (clip.isImage) 1.0f else clip.effectivePlaybackSpeed.coerceIn(0.25f, 4.0f)
+                                    val targetVol = if (clip.isMuted) 0f else clip.volume.coerceIn(0f, 1f)
+                                    if (kotlin.math.abs(player.volume - targetVol) > 0.02f) {
+                                        runCatching { player.volume = targetVol }
+                                    }
+                                } else if (clip.speedCurve.isActive && !clip.isImage) {
                                     val progress = ((pos - cursor).toFloat() / dur.toFloat()).coerceIn(0f, 1f)
                                     val curveSpeed = clip.speedCurve.evaluateAt(progress)
                                     val baseSpeed = clip.effectivePlaybackSpeed.coerceIn(0.25f, 4.0f)
@@ -913,6 +1078,121 @@ class EditorViewModel(
                 showMessage("Could not read selected media file.")
             }
             _uiState.update { it.copy(isImportingMedia = false) }
+        }
+    }
+
+    fun setShowImageToVideoSheet(show: Boolean) {
+        if (show) pausePlayback()
+        _uiState.update { it.copy(showImageToVideoSheet = show) }
+    }
+
+    fun openAiStudioAtTab(tabIndex: Int) {
+        pausePlayback()
+        _uiState.update { it.copy(aiStudioInitialTabIndex = tabIndex, showAiStudio = true) }
+    }
+
+    fun createVideoFromImages(request: com.example.ui.components.ImageToVideoRequest) {
+        if (request.uris.isEmpty()) return
+        viewModelScope.launch(safeCoroutineHandler) {
+            _uiState.update { it.copy(isImportingMedia = true) }
+            val newProjectId = UUID.randomUUID().toString()
+            val clips = mutableListOf<ClipSegment>()
+            request.uris.forEachIndexed { idx, uri ->
+                val raw = LocalMediaFactory.importMediaUri(
+                    context = appContext,
+                    sourceUri = uri,
+                    projectId = newProjectId,
+                    orderIndex = idx
+                )
+                if (raw != null) {
+                    val dur = request.durationPerPhotoMs.coerceIn(1000L, 12000L)
+                    val motion = if (request.motionStyle == com.example.ui.components.PhotoMotionStyle.MIX) {
+                        when (idx % 4) {
+                            0 -> com.example.ui.components.PhotoMotionStyle.ZOOM_IN
+                            1 -> com.example.ui.components.PhotoMotionStyle.PAN_LEFT
+                            2 -> com.example.ui.components.PhotoMotionStyle.ZOOM_OUT
+                            else -> com.example.ui.components.PhotoMotionStyle.PAN_RIGHT
+                        }
+                    } else {
+                        request.motionStyle
+                    }
+                    val keyframes = when (motion) {
+                        com.example.ui.components.PhotoMotionStyle.ZOOM_IN -> listOf(
+                            TransformKeyframe(timeMs = 0L, scale = 1.0f, positionX = 0f, positionY = 0f),
+                            TransformKeyframe(timeMs = dur, scale = 1.16f, positionX = 0f, positionY = 0f)
+                        )
+                        com.example.ui.components.PhotoMotionStyle.ZOOM_OUT -> listOf(
+                            TransformKeyframe(timeMs = 0L, scale = 1.16f, positionX = 0f, positionY = 0f),
+                            TransformKeyframe(timeMs = dur, scale = 1.0f, positionX = 0f, positionY = 0f)
+                        )
+                        com.example.ui.components.PhotoMotionStyle.PAN_LEFT -> listOf(
+                            TransformKeyframe(timeMs = 0L, scale = 1.14f, positionX = -0.06f, positionY = 0f),
+                            TransformKeyframe(timeMs = dur, scale = 1.14f, positionX = 0.06f, positionY = 0f)
+                        )
+                        com.example.ui.components.PhotoMotionStyle.PAN_RIGHT -> listOf(
+                            TransformKeyframe(timeMs = 0L, scale = 1.14f, positionX = 0.06f, positionY = 0f),
+                            TransformKeyframe(timeMs = dur, scale = 1.14f, positionX = -0.06f, positionY = 0f)
+                        )
+                        else -> emptyList()
+                    }
+                    val transition = if (idx < request.uris.lastIndex && request.transitionPreset != TransitionPreset.NONE) {
+                        TransitionConfig(
+                            preset = request.transitionPreset,
+                            durationMs = 500L.coerceAtMost(dur / 2L)
+                        )
+                    } else {
+                        TransitionConfig()
+                    }
+                    clips.add(
+                        raw.copy(
+                            isImage = true,
+                            sourceDurationMs = dur,
+                            trimStartMs = 0L,
+                            trimEndMs = dur,
+                            transformKeyframes = keyframes,
+                            transitionOut = transition
+                        )
+                    )
+                }
+            }
+
+            if (clips.isEmpty()) {
+                _uiState.update { it.copy(isImportingMedia = false) }
+                showMessage("Could not read selected photos.")
+                return@launch
+            }
+
+            var readyBgmTitle: String? = null
+            var readyBgmUri: String? = null
+            request.bgmTrack?.let { bgm ->
+                val ready = runCatching { OfflineAudioSynthesizer.ensureTrackFileReady(appContext, bgm) }.getOrNull()
+                if (ready != null) {
+                    readyBgmTitle = ready.title
+                    readyBgmUri = ready.uriString
+                }
+            }
+
+            val project = StudioProject(
+                id = newProjectId,
+                title = "Photo Video (${clips.size})",
+                aspectRatio = request.aspectRatio,
+                audioTrackTitle = readyBgmTitle,
+                audioTrackUriString = readyBgmUri,
+                audioVolume = 0.72f,
+                clips = clips,
+                updatedAtMs = System.currentTimeMillis()
+            )
+            recordHistory(actionLabel = "Create Photo Video")
+            pendingAutoPlayAfterRebuild = true
+            _uiState.update {
+                it.copy(
+                    destination = StudioDestination.EDITOR,
+                    showImageToVideoSheet = false,
+                    isImportingMedia = false
+                )
+            }
+            applyProjectUpdate(project, selectClipId = clips.first().id, rebuildPlayer = true)
+            showMessage("Created ${clips.size}-photo video! Press Export to save MP4.")
         }
     }
 
@@ -1179,23 +1459,48 @@ class EditorViewModel(
     }
 
     fun togglePlayPause() {
-        if (_uiState.value.project.clips.isEmpty()) return
-        val player = compositionPlayer ?: run {
-            showMessage("Video preview player is unavailable on this device.")
+        val state = _uiState.value
+        if (state.project.clips.isEmpty()) return
+        val player = activePreviewPlayer ?: run {
+            activateFallbackExoPlayer(state.project, _playheadMsFlow.value, autoPlay = true)
             return
         }
         runCatching {
             if (player.isPlaying) {
+                pendingAutoPlayAfterRebuild = false
                 player.pause()
             } else {
-                if (player.playbackState == Player.STATE_ENDED) {
-                    player.seekTo(0L)
+                if (player.playbackState == Player.STATE_IDLE) {
+                    // Build & prepare immediately instead of leaving Play dead on IDLE state
+                    pendingAutoPlayAfterRebuild = true
+                    if (state.usingFallbackPlayer) {
+                        activateFallbackExoPlayer(state.project, _playheadMsFlow.value, autoPlay = true)
+                    } else {
+                        compositionRebuildJob?.cancel()
+                        compositionRebuildJob = viewModelScope.launch(safeCoroutineHandler) {
+                            rebuildPlayerCompositionAsync(state.project, targetPlayheadMs = _playheadMsFlow.value)
+                        }
+                    }
+                    return
                 }
+                if (player.playbackState == Player.STATE_ENDED) {
+                    if (state.usingFallbackPlayer) {
+                        player.seekTo(0, 0L)
+                    } else {
+                        player.seekTo(0L)
+                    }
+                    _playheadMsFlow.value = 0L
+                }
+                player.playWhenReady = true
                 player.play()
             }
         }.onFailure {
-            _uiState.update { it.copy(isPlaying = false) }
-            showMessage("Could not start playback.")
+            if (!state.usingFallbackPlayer) {
+                activateFallbackExoPlayer(state.project, _playheadMsFlow.value, autoPlay = true)
+            } else {
+                _uiState.update { it.copy(isPlaying = false) }
+                showMessage("Could not start playback.")
+            }
         }
     }
 
@@ -1209,7 +1514,23 @@ class EditorViewModel(
             val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastPlayerSeekRealtimeMs >= 33L || clamped == 0L || clamped >= totalDur) {
                 lastPlayerSeekRealtimeMs = now
-                runCatching { _compositionPlayer?.seekTo(clamped) }
+                if (_uiState.value.usingFallbackPlayer) {
+                    val offsets = compositionClipStartOffsets
+                    var idx = 0
+                    var localMs = clamped
+                    for (i in offsets.indices) {
+                        val s = offsets[i]
+                        val e = if (i + 1 < offsets.size) offsets[i + 1] else Long.MAX_VALUE
+                        if (clamped in s until e) {
+                            idx = i
+                            localMs = (clamped - s).coerceAtLeast(0L)
+                            break
+                        }
+                    }
+                    runCatching { _fallbackExoPlayer?.seekTo(idx, localMs) }
+                } else {
+                    runCatching { _compositionPlayer?.seekTo(clamped) }
+                }
             }
             scheduleResumeStateSave()
         }
@@ -2204,8 +2525,9 @@ class EditorViewModel(
         }
 
         val targetClip = clips[targetIndex]
-        val rawOffset = (offsetInClipEdited * targetClip.speed).toLong()
-        val splitPointRaw = targetClip.trimStartMs + rawOffset
+        val rawOffset = (offsetInClipEdited * targetClip.effectivePlaybackSpeed).toLong()
+        val splitPointRaw = (targetClip.trimStartMs + rawOffset)
+            .coerceIn(targetClip.trimStartMs, targetClip.trimEndMs)
 
         // Ensure both halves have at least 350ms
         val minMargin = 350L
@@ -4851,35 +5173,121 @@ class EditorViewModel(
         applyBuiltCompositionToPlayer(project, composition, targetPlayheadMs)
     }
 
+    private fun projectNeedsGpuComposition(project: StudioProject): Boolean {
+        if (project.overlayClips.isNotEmpty() ||
+            project.textOverlays.isNotEmpty() ||
+            project.effectClips.isNotEmpty() ||
+            project.stickerOverlays.isNotEmpty() ||
+            project.adjustmentLayers.isNotEmpty() ||
+            project.drawingStrokes.isNotEmpty() ||
+            project.vectorShapes.isNotEmpty() ||
+            project.models3D.isNotEmpty() ||
+            project.audioTrackUriString != null ||
+            project.extraAudioTracks.isNotEmpty() ||
+            project.brandWatermark.enabled
+        ) {
+            return true
+        }
+        return project.clips.any { clip ->
+            clip.filterPreset != ColorFilterPreset.ORIGINAL ||
+                clip.effectPreset != VisualEffectPreset.NONE ||
+                clip.transitionOut.isActive ||
+                clip.colorGrading != ColorGradingConfig() ||
+                clip.clipAnimation != ClipAnimationConfig() ||
+                clip.styleConfig != ClipStyleConfig() ||
+                clip.bgRemoval != BgRemovalConfig() ||
+                clip.retouch != RetouchConfig() ||
+                clip.motionBlur != MotionBlurConfig() ||
+                clip.relight != RelightConfig() ||
+                clip.qualityEnhance != QualityEnhanceConfig() ||
+                clip.chromaKey != ChromaKeyConfig() ||
+                clip.mask != ClipMaskConfig() ||
+                clip.cropTransform != ClipCropTransformConfig() ||
+                clip.stabilization != StabilizationConfig() ||
+                clip.transformKeyframes.isNotEmpty() ||
+                clip.transform3D != Transform3DConfig() ||
+                clip.videoInpaint != VideoInpaintConfig() ||
+                clip.opacity < 0.99f ||
+                clip.blendMode != OverlayBlendMode.NORMAL ||
+                clip.fadeInEnabled ||
+                clip.fadeOutEnabled ||
+                clip.speedCurve.isActive
+        }
+    }
+
+    private fun startFirstFrameWatchdog(project: StudioProject) {
+        firstFrameWatchdogJob?.cancel()
+        firstFrameWatchdogJob = viewModelScope.launch(safeCoroutineHandler) {
+            delay(1800L)
+            val state = _uiState.value
+            if (!state.usingFallbackPlayer && !compositionRenderedFirstFrame && state.project.clips.isNotEmpty()) {
+                val playerPlaying = runCatching { _compositionPlayer?.isPlaying == true }.getOrDefault(false)
+                if (playerPlaying || state.isPlaying) {
+                    forceFallbackForSession = true
+                    activateFallbackExoPlayer(
+                        project = project,
+                        targetPlayheadMs = _playheadMsFlow.value,
+                        autoPlay = true
+                    )
+                }
+            }
+        }
+    }
+
     private fun applyBuiltCompositionToPlayer(
         project: StudioProject,
         composition: androidx.media3.transformer.Composition?,
         targetPlayheadMs: Long
     ) {
-        val player = getOrCreateCompositionPlayer() ?: run {
-            _uiState.update { it.copy(isPlaying = false) }
-            return
-        }
-        val wasPlaying = runCatching { player.isPlaying }.getOrDefault(false)
+        val shouldPlay = pendingAutoPlayAfterRebuild ||
+            _uiState.value.isPlaying ||
+            runCatching { activePreviewPlayer?.isPlaying == true }.getOrDefault(false)
+        pendingAutoPlayAfterRebuild = false
         val prevPos = targetPlayheadMs.coerceIn(0L, project.totalDurationMs.coerceAtLeast(0L))
 
-        if (composition == null) {
-            runCatching { player.stop() }
+        if (project.clips.isEmpty()) {
+            firstFrameWatchdogJob?.cancel()
+            runCatching { _compositionPlayer?.stop() }
+            runCatching { _fallbackExoPlayer?.stop() }
             _playheadMsFlow.value = 0L
-            _uiState.update { it.copy(playheadMs = 0L, isPlaying = false) }
+            _uiState.update { it.copy(playheadMs = 0L, isPlaying = false, usingFallbackPlayer = false) }
             return
         }
 
+        // Plain video/photo clips with NO GPU effects use direct hardware ExoPlayer for 100% visible real-device playback!
+        val needsGpu = projectNeedsGpuComposition(project) && !_uiState.value.bypassAllEffects
+        if (composition == null || !needsGpu || forceFallbackForSession) {
+            firstFrameWatchdogJob?.cancel()
+            activateFallbackExoPlayer(project, prevPos, shouldPlay)
+            return
+        }
+
+        val player = getOrCreateCompositionPlayer() ?: run {
+            activateFallbackExoPlayer(project, prevPos, shouldPlay)
+            return
+        }
+
+        // Switch cleanly back to CompositionPlayer for full shader/FX preview; watchdog + onPlayerError auto-fall back if GPU renders black.
+        if (_uiState.value.usingFallbackPlayer) {
+            runCatching { _fallbackExoPlayer?.pause() }
+            _uiState.update { it.copy(usingFallbackPlayer = false) }
+        }
+
+        compositionRenderedFirstFrame = false
         runCatching {
             player.setComposition(composition)
             player.prepare()
-            player.seekTo(prevPos)
-            if (wasPlaying) {
-                player.play()
+            if (prevPos > 50L) {
+                player.seekTo(prevPos)
             }
-        }.onFailure { err ->
-            _uiState.update { it.copy(isPlaying = false) }
-            showMessage("Preview could not load: ${err.localizedMessage ?: "Check media files"}")
+            player.playWhenReady = shouldPlay
+            if (shouldPlay) {
+                player.play()
+                startFirstFrameWatchdog(project)
+            }
+        }.onFailure {
+            forceFallbackForSession = true
+            activateFallbackExoPlayer(project, prevPos, shouldPlay)
         }
     }
 
@@ -7834,6 +8242,7 @@ class EditorViewModel(
 
     private fun pausePlayback() {
         runCatching { _compositionPlayer?.pause() }
+        runCatching { _fallbackExoPlayer?.pause() }
         _uiState.update { it.copy(isPlaying = false) }
     }
 
@@ -9545,6 +9954,7 @@ class EditorViewModel(
     override fun onCleared() {
         super.onCleared()
         voiceoverRecorder.stopAndDiscard()
+        firstFrameWatchdogJob?.cancel()
         playheadPollingJob?.cancel()
         stabilizationJob?.cancel()
         saveDebounceJob?.cancel()
@@ -9564,6 +9974,8 @@ class EditorViewModel(
         exportManager.release()
         runCatching { _compositionPlayer?.release() }
         _compositionPlayer = null
+        runCatching { _fallbackExoPlayer?.release() }
+        _fallbackExoPlayer = null
         runCatching { audioPreviewPlayer?.release() }
         audioPreviewPlayer = null
         LiveTransform3DStore.clear()

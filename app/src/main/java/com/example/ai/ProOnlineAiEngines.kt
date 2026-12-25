@@ -418,9 +418,11 @@ object ProOnlineAiEngines {
         platform: String
     ): Result<CreatorGrowthAudit> {
         return try {
+            val detected = LanguageDetector.detect(projectSummary)
             val prompt = "Act as a top $platform video retention strategist. Analyze this video project summary: " +
-                "$projectSummary. Return a realistic retentionScore (55-98), 3 punchy Hinglish/English hooks, " +
-                "6 high-reach hashtags, one bestPostingTip, and one specific editing improvementTip."
+                "$projectSummary. ${detected.replyDirective} Return a realistic retentionScore (55-98), " +
+                "3 punchy hooks in ${detected.displayName}, 6 high-reach hashtags, one bestPostingTip, " +
+                "and one specific editing improvementTip."
             val rawJson = runWithFallback(primaryAnalyticsModel, fallbackAnalyticsModel) { model ->
                 val sb = StringBuilder()
                 model.generateContentStream(prompt).collect { chunk ->

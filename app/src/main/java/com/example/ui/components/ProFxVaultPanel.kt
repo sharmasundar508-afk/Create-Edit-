@@ -64,13 +64,13 @@ import com.example.model.vault.FxSuperCategory
 import com.example.model.vault.FxVaultPreset
 import com.example.model.vault.ProFxVaultRegistry
 
-private val VaultBg = Color(0xFF090D14)
-private val VaultCard = Color(0xFF131B27)
-private val VaultBorder = Color(0xFF263447)
-private val VaultText = Color(0xFFF1F5F9)
-private val VaultMuted = Color(0xFF94A3B8)
-private val VaultCyan = Color(0xFF00E5FF)
-private val VaultGreen = Color(0xFF10B981)
+private val VaultBg = Color(0xFFFFFFFF)
+private val VaultCard = Color(0xFFF0F2F5)
+private val VaultBorder = Color(0xFFD9DEE5)
+private val VaultText = Color(0xFF111318)
+private val VaultMuted = Color(0xFF525866)
+private val VaultCyan = Color(0xFF00B8CC)
+private val VaultGreen = Color(0xFF1FA971)
 
 private fun iconForSuperCategory(cat: FxSuperCategory): ImageVector = when (cat) {
     FxSuperCategory.TRANSITIONS -> Icons.Rounded.CompareArrows
@@ -108,12 +108,8 @@ fun ProFxVaultPanel(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF101826), VaultBg)
-                )
-            )
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .background(VaultBg)
+            .border(0.9.dp, VaultBorder, RoundedCornerShape(16.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -131,22 +127,20 @@ fun ProFxVaultPanel(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(30.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(
-                            Brush.linearGradient(listOf(VaultCyan, Color(0xFFA855F7)))
-                        )
+                        .background(VaultCyan)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = Color(0xFF041016),
-                        modifier = Modifier.size(18.dp)
+                        tint = Color(0xFF0A0A0C),
+                        modifier = Modifier.size(17.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Pro FX Vault • ${ProFxVaultRegistry.totalCount} Effects",
+                        text = "FX Vault • ${ProFxVaultRegistry.totalCount} Effects",
                         color = VaultText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -155,11 +149,11 @@ fun ProFxVaultPanel(
                     )
                     Text(
                         text = if (searchQuery.isNotBlank()) {
-                            "${filteredPresets.size} matches across all 7 categories"
+                            "${filteredPresets.size} matches"
                         } else {
-                            "${selectedCategory.subtitle} • ${selectedCategory.targetHint}"
+                            "${ProFxVaultRegistry.totalSubCategoryCount}+ categories"
                         },
-                        color = VaultMuted,
+                        color = VaultCyan,
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

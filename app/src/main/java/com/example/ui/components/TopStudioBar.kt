@@ -231,11 +231,6 @@ fun TopStudioBar(
                                                 fontWeight = if (option == aspectRatio) FontWeight.Bold else FontWeight.SemiBold,
                                                 style = MaterialTheme.typography.bodyMedium
                                             )
-                                            Text(
-                                                text = ratioHint,
-                                                color = EditorTextSecondary,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-                                            )
                                         }
                                         if (option == aspectRatio) {
                                             Icon(
@@ -423,11 +418,6 @@ fun TopStudioBar(
                                                 fontWeight = if (mode == previewQuality) FontWeight.Bold else FontWeight.SemiBold,
                                                 style = MaterialTheme.typography.bodyMedium
                                             )
-                                            Text(
-                                                text = desc,
-                                                color = EditorTextSecondary,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-                                            )
                                         }
                                         if (mode == previewQuality) {
                                             Icon(
@@ -551,13 +541,8 @@ private fun StudioMenuRow(
                     Text(
                         text = title,
                         color = EditorTextPrimary,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = subtitle,
-                        color = EditorTextSecondary,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
                     )
                 }
             }

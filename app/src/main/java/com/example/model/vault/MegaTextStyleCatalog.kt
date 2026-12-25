@@ -25,10 +25,12 @@ data class TextStylePreset(
 object MegaTextStyleCatalog {
 
     val categories: List<String> = listOf(
-        "All", "Neon", "3D Gold", "Bollywood", "Gaming", "Podcast",
-        "Breaking News", "Gradient Pop", "Outline", "Retro VHS", "Glass",
-        "Minimal", "Comic", "Horror", "Luxury", "Sports",
-        "Tech Cyber", "Vlog", "Motivation", "Wedding", "Festival"
+        "All", "Hindi", "Bengali", "Hinglish", "Neon", "3D Gold",
+        "Bollywood", "Gaming", "Podcast", "Breaking News", "Gradient Pop",
+        "Outline", "Retro VHS", "Glass", "Minimal", "Comic",
+        "Horror", "Luxury", "Sports", "Tech Cyber", "Vlog",
+        "Motivation", "Wedding", "Festival", "Anime", "Phonk",
+        "Travel", "Food", "Cinema"
     )
 
     private data class BaseLook(
@@ -78,7 +80,15 @@ object MegaTextStyleCatalog {
         "Vlog" to listOf(0xFFFFFFFFL, 0xFFFDE68AL, 0xFFFB7185L, 0xFF67E8F9L, 0xFFBEF264L, 0xFFE9D5FFL),
         "Motivation" to listOf(0xFFFACC15L, 0xFFFFFFFFL, 0xFFFF6B35L, 0xFF38BDF8L, 0xFF2DD4BFL, 0xFFD4AF37L),
         "Wedding" to listOf(0xFFFCE7F3L, 0xFFFFE58FL, 0xFFFFFFFFL, 0xFFFBCFE8L, 0xFFFDE68AL, 0xFFDDD6FEL),
-        "Festival" to listOf(0xFFF97316L, 0xFFFACC15L, 0xFFEC4899L, 0xFF22C55EL, 0xFFA855F7L, 0xFFEF4444L)
+        "Festival" to listOf(0xFFF97316L, 0xFFFACC15L, 0xFFEC4899L, 0xFF22C55EL, 0xFFA855F7L, 0xFFEF4444L),
+        "Hindi" to listOf(0xFFFFD700L, 0xFFFF6B35L, 0xFFFFFFFFL, 0xFF00E5FFL, 0xFFEC4899L, 0xFF22C55EL),
+        "Bengali" to listOf(0xFFEF4444L, 0xFFFFFFFFL, 0xFFFFD700L, 0xFF00D4E5L, 0xFFF97316L, 0xFFA855F7L),
+        "Hinglish" to listOf(0xFF00D4E5L, 0xFFFACC15L, 0xFFFF007FL, 0xFFFFFFFFL, 0xFF39FF14L, 0xFFA855F7L),
+        "Anime" to listOf(0xFFFF007FL, 0xFF00F5FFL, 0xFFFACC15L, 0xFFA855F7L, 0xFFEF4444L, 0xFFFFFFFFL),
+        "Phonk" to listOf(0xFFFF1E56L, 0xFF00E5FFL, 0xFFE2E8F0L, 0xFF7C3AEDL, 0xFFFACC15L, 0xFF22C55EL),
+        "Travel" to listOf(0xFF38BDF8L, 0xFFFDE68AL, 0xFFFFFFFFL, 0xFF34D399L, 0xFFFB923CL, 0xFFE0F2FEL),
+        "Food" to listOf(0xFFF97316L, 0xFFFACC15L, 0xFFEF4444L, 0xFFFFFFFFL, 0xFF84CC16L, 0xFFF59E0BL),
+        "Cinema" to listOf(0xFFE2E8F0L, 0xFFFFE58FL, 0xFF38BDF8L, 0xFFFFFFFFL, 0xFFF59E0BL, 0xFFCBD5E1L)
     )
 
     val allStyles: List<TextStylePreset> by lazy {

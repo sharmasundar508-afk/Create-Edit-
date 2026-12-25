@@ -131,12 +131,15 @@ class VideoExportManager(private val context: Context) {
             } else if (!usingRenderedReverse) {
                 val safeStart = clip.trimStartMs.coerceAtLeast(0L)
                 val safeEnd = clip.trimEndMs.coerceAtLeast(safeStart + 300L)
-                mediaItemBuilder.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(safeStart)
-                        .setEndPositionMs(safeEnd)
-                        .build()
-                )
+                val isActuallyTrimmed = safeStart > 20L || (clip.sourceDurationMs > 300L && safeEnd < clip.sourceDurationMs - 80L)
+                if (isActuallyTrimmed) {
+                    mediaItemBuilder.setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(safeStart)
+                            .setEndPositionMs(safeEnd)
+                            .build()
+                    )
+                }
             }
 
             val incomingTransition = if (index > 0) project.clips[index - 1].transitionOut else null
@@ -251,8 +254,8 @@ class VideoExportManager(private val context: Context) {
                     allVideoEffects.add(FrameDropEffect.createDefaultFrameDropEffect(exportFps.toFloat()))
                 }
                 allVideoEffects.add(Presentation.createForHeight(exportResolutionHeight))
-            } else if (previewQualityHeight != null) {
-                // Smart preview downscaling for locked 60fps playback on lower-end GPUs
+            } else if (previewQualityHeight != null && (allVideoEffects.isNotEmpty() || previewQualityHeight < 1080)) {
+                // Smart preview downscaling for locked 60fps playback on lower-end GPUs (skip unnecessary pass on raw 1080p clips)
                 allVideoEffects.add(Presentation.createForHeight(previewQualityHeight))
             }
 

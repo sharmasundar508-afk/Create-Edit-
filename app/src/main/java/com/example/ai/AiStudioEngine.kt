@@ -85,10 +85,23 @@ enum class TtsEmotion(
 }
 
 enum class TtsLanguageOption(val id: String, val label: String, val localeTag: String) {
+    AUTO_DETECT("auto", "Auto Detect", "auto"),
+    HINDI_IN("hi_in", "Hindi (हिन्दी)", "hi-IN"),
+    BENGALI_IN("bn_in", "Bengali (বাংলা)", "bn-IN"),
+    HINGLISH_IN("en_in", "Hinglish (IN)", "en-IN"),
     ENGLISH_US("en_us", "English (US)", "en-US"),
     ENGLISH_UK("en_gb", "English (UK)", "en-GB"),
-    HINDI_IN("hi_in", "Hindi (भारत)", "hi-IN"),
-    HINGLISH_IN("en_in", "Hinglish (IN)", "en-IN")
+    MARATHI_IN("mr_in", "Marathi (मराठी)", "mr-IN"),
+    TAMIL_IN("ta_in", "Tamil (தமிழ்)", "ta-IN"),
+    TELUGU_IN("te_in", "Telugu (తెలుగు)", "te-IN"),
+    GUJARATI_IN("gu_in", "Gujarati (ગુજરાતી)", "gu-IN"),
+    PUNJABI_IN("pa_in", "Punjabi (ਪੰਜਾਬੀ)", "pa-IN"),
+    URDU_PK("ur_pk", "Urdu (اردو)", "ur-PK"),
+    KANNADA_IN("kn_in", "Kannada (ಕನ್ನಡ)", "kn-IN"),
+    MALAYALAM_IN("ml_in", "Malayalam (മലയാളം)", "ml-IN"),
+    SPANISH_ES("es_es", "Español", "es-ES"),
+    FRENCH_FR("fr_fr", "Français", "fr-FR"),
+    ARABIC_SA("ar_sa", "العربية", "ar-SA")
 }
 
 sealed class ProsodySegment {
@@ -105,7 +118,7 @@ sealed class ProsodySegment {
 data class EmotionalTtsRequest(
     val script: String,
     val persona: TtsVoicePersona = TtsVoicePersona.STUDIO_HOST,
-    val language: TtsLanguageOption = TtsLanguageOption.ENGLISH_US,
+    val language: TtsLanguageOption = TtsLanguageOption.AUTO_DETECT,
     val defaultEmotion: TtsEmotion = TtsEmotion.NEUTRAL,
     val stability: Float = 0.65f,
     val styleExaggeration: Float = 0.55f,
@@ -343,8 +356,10 @@ object AiStudioEngine {
     suspend fun autoTagScriptWithEmotion(rawScript: String): Result<String> {
         val clean = rawScript.trim()
         if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Enter a script first."))
+        val detected = LanguageDetector.detect(clean)
         val instruction = """
-            You are an expert voice director. Add expressive inline acting tags to the user's voiceover script while keeping every original word intact and in the same language (English, Hindi, or Hinglish).
+            You are an expert multilingual voice director. Add expressive inline acting tags to the user's voiceover script while keeping every original word intact and strictly in the exact same language (${detected.displayName}, ${detected.scriptName} script).
+            ${detected.replyDirective}
             Allowed tags ONLY: [excited], [cinematic], [sad], [whisper], [angry], [calm], [cheerful], [neutral], [pause 0.5s], [pause 1s], [breath].
             Return ONLY the tagged script text with no explanations or markdown.
             Script:
@@ -369,8 +384,13 @@ object AiStudioEngine {
         var ttsInstance: TextToSpeech? = null
 
         try {
-            onProgress("Initializing studio voice engine...")
-            ttsInstance = initTextToSpeech(context, request.language.localeTag)
+            val resolvedLocale = if (request.language == TtsLanguageOption.AUTO_DETECT) {
+                LanguageDetector.detect(request.script).ttsLocaleTag
+            } else {
+                request.language.localeTag
+            }
+            onProgress("Initializing studio voice engine ($resolvedLocale)...")
+            ttsInstance = initTextToSpeech(context, resolvedLocale)
                 ?: return@withContext Result.failure(IllegalStateException("Android Text-to-Speech engine unavailable on this device."))
 
             val styleScale = 0.45f + request.styleExaggeration.coerceIn(0f, 1f) * 0.95f

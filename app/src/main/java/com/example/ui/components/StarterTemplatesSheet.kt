@@ -20,7 +20,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
@@ -72,7 +81,36 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 /**
- * Compact horizontal Starter Template card for the Techie Rai Home Hub carousel.
+ * Maps each template deterministically to one of the crisp bundled 9:16 vertical reel preview artworks.
+ */
+fun templateReelArtworkRes(template: StarterProjectTemplate): Int {
+    val key = "${template.id} ${template.name} ${template.tags.joinToString(" ")}".lowercase()
+    return when {
+        key.contains("desi") || key.contains("wedding") || key.contains("festival") ||
+            key.contains("diwali") || key.contains("bollywood") || key.contains("shaadi") ||
+            key.contains("promo") || key.contains("sale") -> R.drawable.img_tpl_reel_desi
+        key.contains("travel") || key.contains("cinematic") || key.contains("mountain") ||
+            key.contains("drone") || key.contains("film") || key.contains("nature") ||
+            key.contains("documentary") -> R.drawable.img_tpl_reel_cinematic
+        key.contains("vlog") || key.contains("lifestyle") || key.contains("sunset") ||
+            key.contains("car") || key.contains("road") || key.contains("summer") ||
+            key.contains("aesthetic") || key.contains("fitness") -> R.drawable.img_tpl_reel_vlog
+        key.contains("phonk") || key.contains("anime") || key.contains("neon") ||
+            key.contains("cyber") || key.contains("gaming") || key.contains("reels") ||
+            key.contains("viral") || key.contains("beat") -> R.drawable.img_tpl_reel_neon
+        else -> when (template.category) {
+            TemplateCategory.CINEMATIC -> R.drawable.img_tpl_reel_cinematic
+            TemplateCategory.VLOG -> R.drawable.img_tpl_reel_vlog
+            TemplateCategory.PROMO -> R.drawable.img_tpl_reel_desi
+            TemplateCategory.YOUTUBE -> R.drawable.img_tpl_reel_cinematic
+            TemplateCategory.REELS, TemplateCategory.ALL -> R.drawable.img_tpl_reel_neon
+        }
+    }
+}
+
+/**
+ * Clean CapCut-style vertical 9:16 visual reel template card.
+ * Shows full-bleed artwork, subtle bottom gradient, duration pill, play badge, 1-line title, and uses count.
  */
 @Composable
 fun StarterTemplateCarouselCard(
@@ -82,160 +120,125 @@ fun StarterTemplateCarouselCard(
     modifier: Modifier = Modifier
 ) {
     val accentA = remember(template.accentHexA) { Color(template.accentHexA) }
-    val accentB = remember(template.accentHexB) { Color(template.accentHexB) }
+    val artworkRes = remember(template.id, template.category) { templateReelArtworkRes(template) }
+    val previewPainter = if (LocalInspectionMode.current) painterResource(artworkRes) else null
 
-    Column(
+    Box(
         modifier = modifier
-            .width(208.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .fillMaxWidth()
+            .aspectRatio(9f / 14f)
+            .clip(RoundedCornerShape(14.dp))
             .background(StudioSurface)
-            .border(1.dp, StudioBorder, RoundedCornerShape(16.dp))
+            .border(0.8.dp, StudioBorder, RoundedCornerShape(14.dp))
             .clickable(enabled = !isLoading, onClick = onSelect)
             .testTag("home_template_card_${template.id}")
     ) {
-        // Rich studio atmospheric preview thumbnail
+        AsyncImage(
+            model = artworkRes,
+            contentDescription = template.name,
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Subtle color-tone wash tied to each template's own mood so cards feel varied like real reels
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(92.dp)
+                .fillMaxSize()
                 .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF0F172A), accentA, accentB)
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.25f),
+                            0.45f to accentA.copy(alpha = 0.14f),
+                            1.0f to Color.Black.copy(alpha = 0.88f)
+                        )
                     )
                 )
-                .padding(10.dp)
+        )
+
+        // Top badges: Duration left, crisp status dot/play right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            Text(
+                text = "${(template.totalDurationMs / 1000L).coerceAtLeast(1L)}s • ${template.aspectRatio.label}",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f)),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = template.aspectRatio.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-                Text(
-                    text = "${template.totalDurationMs / 1000L}s",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CyanLaser,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-
-            val statusBadgeText = when {
-                template.isLiveOnline -> "LIVE"
-                template.isTrending -> "TRENDING"
-                template.isNew -> "NEW"
-                else -> null
-            }
-            if (statusBadgeText != null) {
-                val badgeBg = when {
-                    template.isLiveOnline -> Color(0xFF10B981)
-                    template.isTrending -> Color(0xFFEF4444)
-                    else -> Color(0xFFEC4899)
-                }
-                Text(
-                    text = statusBadgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(badgeBg.copy(alpha = 0.92f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-
-            Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                Text(
-                    text = template.scenes.firstOrNull()?.headline ?: template.name.uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${template.scenes.size} scenes",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Preview template",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
 
+        // Bottom minimal caption (1-line bold title + tiny uses count)
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            val tagText = when {
+                template.isLiveOnline -> "LIVE"
+                template.isTrending -> "HOT"
+                template.isNew -> "NEW"
+                else -> null
+            }
+            if (tagText != null) {
+                Text(
+                    text = tagText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (template.isLiveOnline) Color(0xFF0A0A0C) else Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(
+                            when {
+                                template.isLiveOnline -> Color(0xFF21C780)
+                                template.isTrending -> Color(0xFFFF4F6D)
+                                else -> CyanLaser
+                            }
+                        )
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
             Text(
                 text = template.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = template.tagline,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 2,
+                text = "${template.popularityLabel} • ${template.scenes.size} clips",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                template.featureChips.take(3).forEach { chip ->
-                    Text(
-                        text = chip,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextPrimary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(StudioElevated)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(5.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ElectricBlue)
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = CyanLaser,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Use Template",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
         }
     }
 }
@@ -545,28 +548,40 @@ fun StarterTemplatesBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            val rowArt = remember(tpl.id, tpl.category) { templateReelArtworkRes(tpl) }
+                            val rowPreviewPainter = if (LocalInspectionMode.current) painterResource(rowArt) else null
                             Box(
                                 modifier = Modifier
-                                    .size(width = 78.dp, height = 78.dp)
+                                    .size(width = 62.dp, height = 86.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.linearGradient(listOf(Color(0xFF0F172A), accentA, accentB))
-                                    ),
+                                    .background(StudioCard),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = tpl.aspectRatio.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "${tpl.totalDurationMs / 1000L}s",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CyanLaser
-                                    )
-                                }
+                                AsyncImage(
+                                    model = rowArt,
+                                    contentDescription = tpl.name,
+                                    placeholder = rowPreviewPainter,
+                                    error = rowPreviewPainter,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.25f))
+                                )
+                                Text(
+                                    text = "${(tpl.totalDurationMs / 1000L).coerceAtLeast(1L)}s",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 4.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color.Black.copy(alpha = 0.6f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
                             }
 
                             Column(

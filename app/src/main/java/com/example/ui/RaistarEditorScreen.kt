@@ -45,18 +45,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.example.model.AudioAutomationTarget
 import com.example.model.EditorTool
+import com.example.model.StarterProjectTemplate
+import com.example.model.vault.EditingMaterialAction
 import com.example.ui.components.ActiveToolInspectorPanel
 import com.example.ui.components.AiStudioScreen
+import com.example.ui.components.AiStudioTab
 import com.example.ui.components.AiSuperAssistantSheet
 import com.example.ui.components.CacheManagerDialog
 import com.example.ui.components.CapCutHomeScreen
 import com.example.ui.components.CoverEditorDialog
 import com.example.ui.components.CreateTitleSlateDialog
 import com.example.ui.components.EditHistoryBottomSheet
+import com.example.ui.components.EditingMaterialsSheet
 import com.example.ui.components.ExportBottomSheet
+import com.example.ui.components.ImageToVideoBottomSheet
 import com.example.ui.components.ProjectsLibraryBottomSheet
 import com.example.ui.components.StarterTemplatesBottomSheet
 import com.example.ui.components.TechieRaiSplashOverlay
+import com.example.ui.components.TemplatePreviewModal
 import com.example.ui.components.TimelineWorkspace
 import com.example.ui.components.ToolsBar
 import com.example.ui.components.TopStudioBar
@@ -113,6 +119,8 @@ fun RaistarEditorScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showSplash by rememberSaveable { mutableStateOf(false) }
+    var previewingTemplate by remember { mutableStateOf<StarterProjectTemplate?>(null) }
+    var showMaterialsSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.statusMessage) {
         val msg = uiState.statusMessage
@@ -404,6 +412,7 @@ fun RaistarEditorScreen(
     BackHandler(
         enabled = uiState.showProCreatorSuite ||
             uiState.showAiStudio ||
+            uiState.showImageToVideoSheet ||
             uiState.showAiAssistant ||
             uiState.showCacheManager ||
             uiState.showCoverEditorDialog ||
@@ -422,6 +431,7 @@ fun RaistarEditorScreen(
             uiState.showOnboardingDialog -> viewModel.setShowOnboardingDialog(false)
             uiState.showSettingsDialog -> viewModel.setShowSettingsDialog(false)
             uiState.showStockMediaDialog -> viewModel.setShowStockMediaDialog(false)
+            uiState.showImageToVideoSheet -> viewModel.setShowImageToVideoSheet(false)
             uiState.showAiStudio -> viewModel.setShowAiStudio(false)
             uiState.showAiAssistant -> viewModel.setShowAiAssistant(false)
             uiState.showCacheManager -> viewModel.setShowCacheManager(false)
@@ -435,9 +445,9 @@ fun RaistarEditorScreen(
         }
     }
 
-    // Unified Obsidian Dark Pro Studio surface across Home Hub & Editor (crisp light system icons)
-    val isLightSurface = false
-    val rootContainerColor = EditorDarkBg
+    // Context-aware system bar icons: light Home Hub (dark icons), pure-black CapCut Editor (light icons)
+    val isLightSurface = uiState.destination == StudioDestination.HOME_HUB
+    val rootContainerColor = if (isLightSurface) StudioObsidian else EditorDarkBg
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -497,7 +507,7 @@ fun RaistarEditorScreen(
                         onQuickToolClick = { quickTool ->
                             viewModel.openEditorWithNewProject(initialTool = quickTool)
                         },
-                        onSelectTemplate = viewModel::createProjectFromTemplate,
+                        onSelectTemplate = { tpl -> previewingTemplate = tpl },
                         onBrowseAllTemplates = { viewModel.setShowTemplatesSheet(true) },
                         onOpenProject = viewModel::openEditorWithProject,
                         onDuplicateProject = viewModel::duplicateProject,
@@ -523,7 +533,8 @@ fun RaistarEditorScreen(
                         trendingTopicsBanner = uiState.trendingTopicsBanner,
                         onToggleAutoTrendingSync = viewModel::setAutoTrendingSyncEnabled,
                         onRefreshLiveTrending = viewModel::refreshLiveTrendingTemplates,
-                        onStartScreenRecord = launchScreenRecorder
+                        onStartScreenRecord = launchScreenRecorder,
+                        onOpenImageToVideo = { viewModel.setShowImageToVideoSheet(true) }
                     )
                 }
 
@@ -555,7 +566,8 @@ fun RaistarEditorScreen(
                         onImportSrt = launchSrtPicker,
                         onImportAnimatedGif = launchGifStickerPicker,
                         onAddExtraAudioTrack = launchExtraAudioPicker,
-                        onToggleSpeechRecognition = onToggleSpeechRecognition
+                        onToggleSpeechRecognition = onToggleSpeechRecognition,
+                        onOpenMaterials = { showMaterialsSheet = true }
                     )
                 }
 
@@ -576,7 +588,8 @@ fun RaistarEditorScreen(
                         onImportSrt = launchSrtPicker,
                         onImportAnimatedGif = launchGifStickerPicker,
                         onAddExtraAudioTrack = launchExtraAudioPicker,
-                        onToggleSpeechRecognition = onToggleSpeechRecognition
+                        onToggleSpeechRecognition = onToggleSpeechRecognition,
+                        onOpenMaterials = { showMaterialsSheet = true }
                     )
                 }
             }
@@ -671,9 +684,23 @@ fun RaistarEditorScreen(
         )
     }
 
+    if (uiState.showImageToVideoSheet) {
+        ImageToVideoBottomSheet(
+            audioLibrary = uiState.audioLibrary,
+            isBusy = uiState.isImportingMedia,
+            onCreateVideo = viewModel::createVideoFromImages,
+            onOpenSinglePhotoAiMotion = {
+                viewModel.setShowImageToVideoSheet(false)
+                viewModel.openAiStudioAtTab(AiStudioTab.IMAGE_TO_VIDEO.ordinal)
+            },
+            onDismiss = { viewModel.setShowImageToVideoSheet(false) }
+        )
+    }
+
     if (uiState.showAiStudio) {
         AiStudioScreen(
             selectedClipUriString = uiState.selectedClip?.uriString,
+            initialTab = AiStudioTab.entries.getOrElse(uiState.aiStudioInitialTabIndex) { AiStudioTab.VOICE_TTS },
             onGrabTimelineFrame = { viewModel.grabCurrentTimelineFrameBitmap() },
             onInsertAudioToTimeline = viewModel::insertAiStudioAudioToTimeline,
             onInsertImageToTimeline = viewModel::insertAiStudioImageToTimeline,
@@ -837,8 +864,50 @@ fun RaistarEditorScreen(
             trendingTopicsBanner = uiState.trendingTopicsBanner,
             onToggleAutoTrendingSync = viewModel::setAutoTrendingSyncEnabled,
             onRefreshLiveTrending = viewModel::refreshLiveTrendingTemplates,
-            onSelectTemplate = viewModel::createProjectFromTemplate,
+            onSelectTemplate = { tpl -> previewingTemplate = tpl },
             onDismiss = { viewModel.setShowTemplatesSheet(false) }
+        )
+    }
+
+    previewingTemplate?.let { tpl ->
+        TemplatePreviewModal(
+            template = tpl,
+            isLoading = uiState.isLoadingTemplate,
+            onUseTemplate = { selected ->
+                viewModel.setShowTemplatesSheet(false)
+                viewModel.createProjectFromTemplate(selected)
+                previewingTemplate = null
+            },
+            onDismiss = { previewingTemplate = null }
+        )
+    }
+
+    if (showMaterialsSheet) {
+        EditingMaterialsSheet(
+            onSelectMaterial = { item ->
+                when (val action = item.action) {
+                    is EditingMaterialAction.AddChromaOrSlateClip ->
+                        viewModel.addTitleSlateClip(action.headline, action.subtitle, action.colorInt)
+                    is EditingMaterialAction.AddEffectClip ->
+                        viewModel.addVideoEffectClip(action.effectType)
+                    is EditingMaterialAction.AddSticker ->
+                        viewModel.addPresetSticker(action.preset)
+                    EditingMaterialAction.AddTextCallout ->
+                        viewModel.addTextOverlay("default")
+                    EditingMaterialAction.OpenFxVault ->
+                        viewModel.selectTool(EditorTool.EFFECTS)
+                    EditingMaterialAction.OpenTransitions ->
+                        viewModel.selectTool(EditorTool.TRANSITIONS)
+                    EditingMaterialAction.OpenStockMedia ->
+                        viewModel.setShowStockMediaDialog(true)
+                    EditingMaterialAction.OpenVoiceSfx ->
+                        viewModel.selectTool(EditorTool.VOICE_STUDIO)
+                    EditingMaterialAction.OpenPipOverlay ->
+                        viewModel.selectTool(EditorTool.PIP_OVERLAY)
+                }
+            },
+            onOpenStockMedia = { viewModel.setShowStockMediaDialog(true) },
+            onDismiss = { showMaterialsSheet = false }
         )
     }
 
@@ -886,7 +955,8 @@ private fun MobileCapCutStudioWorkspace(
     onImportSrt: () -> Unit,
     onImportAnimatedGif: () -> Unit,
     onAddExtraAudioTrack: () -> Unit,
-    onToggleSpeechRecognition: () -> Unit
+    onToggleSpeechRecognition: () -> Unit,
+    onOpenMaterials: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopStudioBar(
@@ -951,6 +1021,7 @@ private fun MobileCapCutStudioWorkspace(
                     pinnedToolIds = uiState.pinnedToolIds,
                     recentToolIds = uiState.recentToolIds,
                     onTogglePinTool = viewModel::togglePinnedTool,
+                    onOpenMaterials = onOpenMaterials,
                     applyNavBarPadding = true
                 )
             }
@@ -1004,7 +1075,8 @@ private fun WideStudioWorkspace(
     onImportSrt: () -> Unit,
     onImportAnimatedGif: () -> Unit,
     onAddExtraAudioTrack: () -> Unit,
-    onToggleSpeechRecognition: () -> Unit
+    onToggleSpeechRecognition: () -> Unit,
+    onOpenMaterials: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopStudioBar(
@@ -1076,6 +1148,7 @@ private fun WideStudioWorkspace(
                     pinnedToolIds = uiState.pinnedToolIds,
                     recentToolIds = uiState.recentToolIds,
                     onTogglePinTool = viewModel::togglePinnedTool,
+                    onOpenMaterials = onOpenMaterials,
                     applyNavBarPadding = false
                 )
 
@@ -1114,8 +1187,11 @@ private fun EditorPreviewPane(
     onPickMedia: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val boundPlayer = if (uiState.project.clips.isNotEmpty()) {
+        if (uiState.usingFallbackPlayer) viewModel.activePreviewPlayer else viewModel.activePreviewPlayer
+    } else null
     VideoPreviewStage(
-        player = if (uiState.project.clips.isNotEmpty()) viewModel.compositionPlayer else null,
+        player = boundPlayer,
         hasClips = uiState.project.clips.isNotEmpty(),
         selectedClip = uiState.selectedClip,
         selectedOverlay = if (isFullscreen) null else uiState.selectedOverlay,
@@ -1224,6 +1300,7 @@ private fun EditorTimelinePane(
             uiState.activeTransitionAfterClipId
         } else null,
         playheadMsFlow = viewModel.playheadMsFlow,
+        isPlaying = uiState.isPlaying,
         totalDurationMs = uiState.totalDurationMs,
         timelineZoomDpPerSec = uiState.timelineZoomDpPerSec,
         audioTrackTitle = uiState.project.audioTrackTitle,

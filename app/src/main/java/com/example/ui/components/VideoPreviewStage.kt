@@ -282,37 +282,63 @@ fun VideoPreviewStage(
                             }
                         }
 
-                        AndroidView(
-                            factory = { ctx ->
-                                val playerView = runCatching {
-                                    LayoutInflater.from(ctx).inflate(
-                                        R.layout.studio_player_view,
-                                        FrameLayout(ctx),
-                                        false
-                                    ) as PlayerView
-                                }.getOrElse { PlayerView(ctx) }
-                                playerView.apply {
-                                    useController = false
-                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    layoutParams = ViewGroup.LayoutParams(
-                                        ViewGroup.LayoutParams.MATCH_PARENT,
-                                        ViewGroup.LayoutParams.MATCH_PARENT
-                                    )
-                                    runCatching { this.player = player }
-                                }
-                            },
-                            update = { view ->
-                                if (view.player !== player) {
-                                    runCatching { view.player = player }
-                                }
-                            },
-                            onRelease = { view ->
-                                runCatching { view.player = null }
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable { onTogglePlayPause() }
-                        )
+                        androidx.compose.runtime.key(player) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    val playerView = runCatching {
+                                        LayoutInflater.from(ctx).inflate(
+                                            R.layout.studio_player_view,
+                                            FrameLayout(ctx),
+                                            false
+                                        ) as PlayerView
+                                    }.getOrElse { PlayerView(ctx) }
+                                    playerView.apply {
+                                        useController = false
+                                        setKeepContentOnPlayerReset(true)
+                                        setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        layoutParams = ViewGroup.LayoutParams(
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                            ViewGroup.LayoutParams.MATCH_PARENT
+                                        )
+                                        runCatching { this.player = player }
+                                    }
+                                },
+                                update = { view ->
+                                    if (view.player !== player) {
+                                        runCatching { view.player = player }
+                                    }
+                                },
+                                onRelease = { view ->
+                                    runCatching { view.player = null }
+                                },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { onTogglePlayPause() }
+                            )
+                        }
+                        // Clean centered Play indicator when paused (CapCut-style immediate visual cue)
+                        if (!isPlaying && !isChromaEyedropperActive && !isDrawModeActive &&
+                            !showPipHandles && !showTextHandles && !showStickerHandles && !showMaskHandles && !isImportingMedia
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.52f))
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                                    .clickable { onTogglePlayPause() }
+                                    .testTag("preview_center_play_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = "Play video",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        }
                     }
 
                     // Editor-only 3D Viewport Assistants (Floor Grid, XYZ Axes, Safe Guides, Frustum, Gizmos)
@@ -816,7 +842,14 @@ fun VideoPreviewStage(
                         val logoBmp = remember(brandWatermark.logoUriString) {
                             val raw = brandWatermark.logoUriString?.takeIf { it.isNotBlank() } ?: return@remember null
                             val p = runCatching { android.net.Uri.parse(raw).path }.getOrNull() ?: raw
-                            runCatching { android.graphics.BitmapFactory.decodeFile(p) }.getOrNull()
+                            runCatching {
+                                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                android.graphics.BitmapFactory.decodeFile(p, bounds)
+                                var sample = 1
+                                while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) sample *= 2
+                                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                                android.graphics.BitmapFactory.decodeFile(p, opts)
+                            }.getOrNull()
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1062,8 +1095,8 @@ fun VideoPreviewStage(
             }
         }
 
-        // Authentic CapCut Dark Transport Bar: Fullscreen (left) | Play/Pause (center) | Undo/Redo/History (right)
-        // followed by crisp left-aligned timecode strip (00:00 / 00:28)
+        // Exact CapCut Dark Playback Bar matching HTML reference (#0E0E10, 44dp):
+        // Left: 00:00 / 00:15 | Center: Play/Pause | Right: Undo / Redo / Fullscreen
         if (hasClips || canUndo || canRedo) {
             val undoCd = if (nextUndoLabel != null) {
                 stringResource(R.string.cd_undo_action, nextUndoLabel)
@@ -1076,246 +1109,86 @@ fun VideoPreviewStage(
                 stringResource(R.string.action_redo)
             }
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(EditorDarkBg)
+                    .height(44.dp)
+                    .background(EditorDarkSurface)
+                    .border(0.5.dp, EditorDarkCard)
+                    .padding(horizontal = 10.dp)
             ) {
-                Box(
+                // Left: Crisp Timecode Readout (00:00 / 00:15)
+                IsolatedTimecodeText(
+                    playheadMsFlow = playheadMsFlow,
+                    totalDurationMs = totalDurationMs,
+                    hasClips = hasClips,
+                    modifier = Modifier.align(Alignment.CenterStart)
+                )
+
+                // Center: Crisp White Play/Pause button
+                IconButton(
+                    onClick = onTogglePlayPause,
+                    enabled = hasClips,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .padding(horizontal = 6.dp)
+                        .align(Alignment.Center)
+                        .size(44.dp)
+                        .testTag("play_pause_button")
                 ) {
-                    // Left: Fullscreen expand icon + 1-Tap Reels Safe-Zone quick selector
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.align(Alignment.CenterStart)
-                    ) {
-                        IconButton(
-                            onClick = onToggleFullscreen,
-                            enabled = hasClips,
-                            modifier = Modifier
-                                .testTag("fullscreen_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                                contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen preview",
-                                tint = if (hasClips) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.35f),
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-
-                        if (!isFullscreen) {
-                            var showSafeMenu by remember { mutableStateOf(false) }
-                            val isSafeActive = socialSafeZone != SocialSafeZonePlatform.NONE
-                            val safeShortLabel = when (socialSafeZone) {
-                                SocialSafeZonePlatform.NONE -> "Safe"
-                                SocialSafeZonePlatform.REELS_TIKTOK -> "Reels"
-                                SocialSafeZonePlatform.YOUTUBE_SHORTS -> "Shorts"
-                                SocialSafeZonePlatform.YOUTUBE_16_9 -> "YT 16:9"
-                            }
-                            Box {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSafeActive) CyanLaser.copy(alpha = 0.16f) else EditorDarkCard)
-                                        .border(
-                                            0.7.dp,
-                                            if (isSafeActive) CyanLaser else EditorDarkBorder,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .clickable(enabled = hasClips) { showSafeMenu = true }
-                                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                                        .testTag("safe_zone_quick_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.GridOn,
-                                        contentDescription = "Toggle Reels safe-zone guides",
-                                        tint = if (!hasClips) EditorTextSecondary.copy(alpha = 0.35f)
-                                        else if (isSafeActive) CyanLaser else EditorTextSecondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = safeShortLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        fontWeight = if (isSafeActive) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (!hasClips) EditorTextSecondary.copy(alpha = 0.35f)
-                                        else if (isSafeActive) CyanLaser else EditorTextSecondary
-                                    )
-                                }
-
-                                DropdownMenu(
-                                    expanded = showSafeMenu,
-                                    onDismissRequest = { showSafeMenu = false },
-                                    modifier = Modifier.background(EditorDarkSurface)
-                                ) {
-                                    SocialSafeZonePlatform.entries.forEach { platform ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = platform.label,
-                                                        color = if (platform == socialSafeZone) CyanLaser else EditorTextPrimary,
-                                                        fontWeight = if (platform == socialSafeZone) FontWeight.Bold else FontWeight.Normal,
-                                                        style = MaterialTheme.typography.bodySmall
-                                                    )
-                                                    if (platform == socialSafeZone) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Check,
-                                                            contentDescription = null,
-                                                            tint = CyanLaser,
-                                                            modifier = Modifier.size(15.dp)
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                            onClick = {
-                                                showSafeMenu = false
-                                                onSetSocialSafeZone(platform)
-                                            },
-                                            modifier = Modifier.testTag("safe_zone_option_${platform.id}")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Center: Frame-by-Frame (-1f) | Play/Pause | (+1f) Pro NLE Transport
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.align(Alignment.Center)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(EditorDarkCard)
-                                .clickable(enabled = hasClips) { onStepFrame(-1) }
-                                .testTag("frame_step_back_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "-1f",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasClips) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.35f)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onTogglePlayPause,
-                            enabled = hasClips,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("play_pause_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause preview" else "Play preview",
-                                tint = if (hasClips) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.35f),
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(EditorDarkCard)
-                                .clickable(enabled = hasClips) { onStepFrame(1) }
-                                .testTag("frame_step_forward_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+1f",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                fontWeight = FontWeight.Bold,
-                                color = if (hasClips) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.35f)
-                            )
-                        }
-                    }
-
-                    // Right: Undo, Redo, and History icons
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    ) {
-                        IconButton(
-                            onClick = onUndo,
-                            enabled = canUndo,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .testTag("undo_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Undo,
-                                contentDescription = undoCd,
-                                tint = if (canUndo) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.32f),
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onRedo,
-                            enabled = canRedo,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .testTag("redo_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Redo,
-                                contentDescription = redoCd,
-                                tint = if (canRedo) EditorTextPrimary else EditorTextSecondary.copy(alpha = 0.32f),
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onOpenHistory,
-                            enabled = canUndo || canRedo,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .testTag("history_stack_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.History,
-                                contentDescription = stringResource(R.string.cd_open_history),
-                                tint = if (canUndo || canRedo) CyanLaser else EditorTextSecondary.copy(alpha = 0.32f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause preview" else "Play preview",
+                        tint = if (hasClips) Color.White else EditorTextSecondary.copy(alpha = 0.35f),
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
 
-                // Crisp SMPTE Timecode (MM:SS:FF) + Live Audio Peak dB VU Meter
+                // Right: Undo, Redo, Fullscreen
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.align(Alignment.CenterEnd)
                 ) {
-                    IsolatedTimecodeText(
-                        playheadMsFlow = playheadMsFlow,
-                        totalDurationMs = totalDurationMs,
-                        hasClips = hasClips
-                    )
-                    if (hasClips) {
-                        IsolatedLiveVuMeter(
-                            playheadMsFlow = playheadMsFlow,
-                            totalDurationMs = totalDurationMs,
-                            isPlaying = isPlaying,
-                            selectedClip = selectedClip
+                    IconButton(
+                        onClick = onUndo,
+                        enabled = canUndo,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("undo_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = undoCd,
+                            tint = if (canUndo) Color.White else EditorTextSecondary.copy(alpha = 0.32f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onRedo,
+                        enabled = canRedo,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("redo_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Redo,
+                            contentDescription = redoCd,
+                            tint = if (canRedo) Color.White else EditorTextSecondary.copy(alpha = 0.32f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onToggleFullscreen,
+                        enabled = hasClips,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("fullscreen_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                            contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen preview",
+                            tint = if (hasClips) Color.White else EditorTextSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -1339,14 +1212,20 @@ private fun IsolatedTimecodeText(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = String.format(Locale.US, "%s:%02d", formatTimecode(playheadMs), frames),
-            style = MaterialTheme.typography.labelSmall,
+            text = formatTimecode(playheadMs),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontFeatureSettings = "tnum"
+            ),
             fontWeight = FontWeight.SemiBold,
-            color = if (hasClips) CyanLaser else EditorTextSecondary
+            color = if (hasClips) Color.White else EditorTextSecondary
         )
         Text(
-            text = String.format(Locale.US, " / %s:%02d", formatTimecode(totalDurationMs), totalFrames),
-            style = MaterialTheme.typography.labelSmall,
+            text = " / ${formatTimecode(totalDurationMs)}",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontFeatureSettings = "tnum"
+            ),
             color = EditorTextSecondary
         )
     }
@@ -1599,8 +1478,8 @@ private fun EmptyStudioCanvas(
             )
 
             Text(
-                text = "Import videos or photos to start editing.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Tap below to add video or photos",
+                style = MaterialTheme.typography.bodySmall,
                 color = EditorTextSecondary
             )
 
@@ -1609,7 +1488,7 @@ private fun EmptyStudioCanvas(
             Button(
                 onClick = onPickMedia,
                 enabled = !isImportingMedia,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CapCutExportCyan,
                     contentColor = OnAccentInk
@@ -1628,7 +1507,7 @@ private fun EmptyStudioCanvas(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "New Project (Add Video)",
+                    text = "New project",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )

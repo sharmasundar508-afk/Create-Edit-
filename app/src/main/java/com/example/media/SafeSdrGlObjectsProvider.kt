@@ -25,10 +25,16 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
     private val fboDelegate = DefaultGlObjectsProvider()
     private val createdContexts = ArrayList<EGLContext>()
     private val createdSurfaces = ArrayList<EGLSurface>()
+    @Volatile
+    private var activeRenderableTypeBit: Int = EGL14.EGL_OPENGL_ES2_BIT
 
-    private fun chooseSdrConfig(eglDisplay: EGLDisplay, surfaceTypeBits: Int): EGLConfig {
+    private fun chooseSdrConfig(
+        eglDisplay: EGLDisplay,
+        surfaceTypeBits: Int,
+        renderableTypeBits: Int = activeRenderableTypeBit
+    ): EGLConfig {
         val attribs = intArrayOf(
-            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL14.EGL_RENDERABLE_TYPE, renderableTypeBits,
             EGL14.EGL_SURFACE_TYPE, surfaceTypeBits,
             EGL14.EGL_RED_SIZE, 8,
             EGL14.EGL_GREEN_SIZE, 8,
@@ -44,6 +50,26 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
         val primary = configs[0]
         if (ok && numConfigs[0] > 0 && primary != null) {
             return primary
+        }
+        // Fallback to ES2 renderable bit if driver lacks ES3_BIT_KHR
+        if (renderableTypeBits != EGL14.EGL_OPENGL_ES2_BIT) {
+            drainEglErrors()
+            val es2Attribs = intArrayOf(
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_SURFACE_TYPE, surfaceTypeBits,
+                EGL14.EGL_RED_SIZE, 8,
+                EGL14.EGL_GREEN_SIZE, 8,
+                EGL14.EGL_BLUE_SIZE, 8,
+                EGL14.EGL_ALPHA_SIZE, 8,
+                EGL14.EGL_DEPTH_SIZE, 0,
+                EGL14.EGL_STENCIL_SIZE, 0,
+                EGL14.EGL_NONE
+            )
+            val okEs2 = EGL14.eglChooseConfig(eglDisplay, es2Attribs, 0, configs, 0, 1, numConfigs, 0)
+            val es2Cfg = configs[0]
+            if (okEs2 && numConfigs[0] > 0 && es2Cfg != null) {
+                return es2Cfg
+            }
         }
         // Minimal fallback if driver rejects combined surfaceTypeBits
         val fallbackAttribs = intArrayOf(
@@ -68,8 +94,15 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
         configAttributes: IntArray
     ): EGLContext {
         drainEglErrors()
-        val config = chooseSdrConfig(eglDisplay, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
         val requestedVersion = openGlVersion.coerceIn(2, 3)
+        val eglEs3Bit = 0x0040 // EGLExt.EGL_OPENGL_ES3_BIT_KHR
+        val preferredBit = if (requestedVersion >= 3) eglEs3Bit else EGL14.EGL_OPENGL_ES2_BIT
+        activeRenderableTypeBit = preferredBit
+        val config = chooseSdrConfig(
+            eglDisplay,
+            EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
+            preferredBit
+        )
 
         var context = EGL14.eglCreateContext(
             eglDisplay,
@@ -80,9 +113,15 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
         )
         if ((context == null || context == EGL14.EGL_NO_CONTEXT) && requestedVersion > 2) {
             drainEglErrors()
+            activeRenderableTypeBit = EGL14.EGL_OPENGL_ES2_BIT
+            val es2Config = chooseSdrConfig(
+                eglDisplay,
+                EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
+                EGL14.EGL_OPENGL_ES2_BIT
+            )
             context = EGL14.eglCreateContext(
                 eglDisplay,
-                config,
+                es2Config,
                 EGL14.EGL_NO_CONTEXT,
                 intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE),
                 0
@@ -105,7 +144,7 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
         isEncoderInputSurface: Boolean
     ): EGLSurface {
         drainEglErrors()
-        val config = chooseSdrConfig(eglDisplay, EGL14.EGL_WINDOW_BIT)
+        val config = chooseSdrConfig(eglDisplay, EGL14.EGL_WINDOW_BIT, activeRenderableTypeBit)
         val eglSurface = EGL14.eglCreateWindowSurface(
             eglDisplay,
             config,
@@ -128,7 +167,7 @@ class SafeSdrGlObjectsProvider : GlObjectsProvider {
         eglDisplay: EGLDisplay
     ): EGLSurface {
         drainEglErrors()
-        val config = chooseSdrConfig(eglDisplay, EGL14.EGL_PBUFFER_BIT)
+        val config = chooseSdrConfig(eglDisplay, EGL14.EGL_PBUFFER_BIT, activeRenderableTypeBit)
         val pbuffer = EGL14.eglCreatePbufferSurface(
             eglDisplay,
             config,

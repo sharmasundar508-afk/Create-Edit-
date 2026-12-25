@@ -62,7 +62,8 @@ data class ThumbnailBgTemplate(
     val accentHex: Long,
     val sampleHeadline: String,
     val sampleSubline: String,
-    val category: String
+    val category: String,
+    val drawableResId: Int? = null
 )
 
 /**
@@ -195,20 +196,67 @@ object ThumbnailMaterialCatalog {
         }
     }
 
-    val backgrounds: List<ThumbnailBgTemplate> = listOf(
-        ThumbnailBgTemplate("bg_cyber", "Cyber Storm", 0xFF041C2CL, 0xFF080312L, 0xFF00E5FFL, "4K PRO EDIT", "ULTIMATE GUIDE", "Tech"),
-        ThumbnailBgTemplate("bg_viral", "Viral Red", 0xFF7F1D1DL, 0xFF0F0505L, 0xFFFF4444L, "STOP DOING THIS", "BIG MISTAKE!", "YouTube"),
-        ThumbnailBgTemplate("bg_gold", "Luxury Gold", 0xFF3D2B00L, 0xFF0A0803L, 0xFFFFD700L, "SECRET TRICK", "MILLION VIEWS", "Business"),
-        ThumbnailBgTemplate("bg_pink", "Neon Pink", 0xFF4C0519L, 0xFF13072EL, 0xFFFF007FL, "NEW TREND", "MUST TRY 2026", "Reels"),
-        ThumbnailBgTemplate("bg_emerald", "Emerald Pro", 0xFF064E3BL, 0xFF02110CL, 0xFF10B981L, "₹1 LAKH/MONTH", "REAL PROOF", "Finance"),
-        ThumbnailBgTemplate("bg_electric", "Electric Blue", 0xFF1E3A8AL, 0xFF030712L, 0xFF38BDF8L, "PRO TUTORIAL", "STEP BY STEP", "Education"),
-        ThumbnailBgTemplate("bg_sunset", "Sunset Vibe", 0xFF9A3412L, 0xFF3B0764L, 0xFFF59E0BL, "BEST VLOG", "EPIC JOURNEY", "Vlog"),
-        ThumbnailBgTemplate("bg_gaming", "Gaming Arena", 0xFF2E1065L, 0xFF090D16L, 0xFFA855F7L, "1V4 CLUTCH", "CONQUEROR PUSH", "Gaming"),
-        ThumbnailBgTemplate("bg_festival", "Diwali Gold", 0xFF7C2D12L, 0xFF1C0A00L, 0xFFFBBF24L, "HAPPY DIWALI", "SPECIAL EDIT", "Festival"),
-        ThumbnailBgTemplate("bg_clean", "Dark Studio", 0xFF1E293BL, 0xFF020617L, 0xFFFFFFFFL, "HONEST REVIEW", "WORTH IT?", "Review"),
-        ThumbnailBgTemplate("bg_mint", "Fresh Creator", 0xFF134E4AL, 0xFF042F2EL, 0xFF2DD4BFL, "TOP 10 TIPS", "FAST GROWTH", "Creator"),
-        ThumbnailBgTemplate("bg_cricket", "Stadium Glow", 0xFF14532DL, 0xFF052E16L, 0xFF84CC16L, "LIVE MATCH", "BIG SIXES", "Sports")
+    val backgroundCategories: List<String> = listOf(
+        "All", "Real", "Studio", "Neon", "Cinema", "Nature", "Festival", "Gaming", "Vlog", "Abstract"
     )
+
+    val backgrounds: List<ThumbnailBgTemplate> by lazy {
+        val realPhotos = listOf(
+            ThumbnailBgTemplate("bg_real_neon", "Cyber Neon Street", 0xFF0A0F1CL, 0xFF050608L, 0xFF00D4E5L, "PRO EDIT", "4K GUIDE", "Real", com.example.R.drawable.img_tpl_reel_neon),
+            ThumbnailBgTemplate("bg_real_cinema", "Golden Cinema", 0xFF2B1C0EL, 0xFF090705L, 0xFFFACC15L, "CINEMATIC", "FILM LOOK", "Real", com.example.R.drawable.img_tpl_reel_cinematic),
+            ThumbnailBgTemplate("bg_real_vlog", "Travel Vlog", 0xFF0C2332L, 0xFF080D14L, 0xFF38BDF8L, "MY VLOG", "DAY TRIP", "Real", com.example.R.drawable.img_tpl_reel_vlog),
+            ThumbnailBgTemplate("bg_real_desi", "Festive Lights", 0xFF3D1908L, 0xFF0E0504L, 0xFFF59E0BL, "SPECIAL", "HIGHLIGHTS", "Real", com.example.R.drawable.img_tpl_reel_desi)
+        )
+        val studioCore = listOf(
+            ThumbnailBgTemplate("bg_cyber", "Cyber Storm", 0xFF041C2CL, 0xFF080312L, 0xFF00D4E5L, "", "", "Neon"),
+            ThumbnailBgTemplate("bg_viral", "Viral Red", 0xFF7F1D1DL, 0xFF0F0505L, 0xFFFF4444L, "", "", "Studio"),
+            ThumbnailBgTemplate("bg_gold", "Luxury Gold", 0xFF3D2B00L, 0xFF0A0803L, 0xFFFFD700L, "", "", "Cinema"),
+            ThumbnailBgTemplate("bg_pink", "Neon Pink", 0xFF4C0519L, 0xFF13072EL, 0xFFFF007FL, "", "", "Neon"),
+            ThumbnailBgTemplate("bg_emerald", "Emerald Pro", 0xFF064E3BL, 0xFF02110CL, 0xFF10B981L, "", "", "Nature"),
+            ThumbnailBgTemplate("bg_electric", "Electric Blue", 0xFF1E3A8AL, 0xFF030712L, 0xFF38BDF8L, "", "", "Studio"),
+            ThumbnailBgTemplate("bg_sunset", "Sunset Vibe", 0xFF9A3412L, 0xFF3B0764L, 0xFFF59E0BL, "", "", "Vlog"),
+            ThumbnailBgTemplate("bg_gaming", "Gaming Arena", 0xFF2E1065L, 0xFF090D16L, 0xFFA855F7L, "", "", "Gaming"),
+            ThumbnailBgTemplate("bg_festival", "Diwali Gold", 0xFF7C2D12L, 0xFF1C0A00L, 0xFFFBBF24L, "", "", "Festival"),
+            ThumbnailBgTemplate("bg_clean", "Dark Studio", 0xFF1E293BL, 0xFF020617L, 0xFFFFFFFFL, "", "", "Studio"),
+            ThumbnailBgTemplate("bg_mint", "Fresh Mint", 0xFF134E4AL, 0xFF042F2EL, 0xFF2DD4BFL, "", "", "Nature"),
+            ThumbnailBgTemplate("bg_cricket", "Stadium Glow", 0xFF14532DL, 0xFF052E16L, 0xFF84CC16L, "", "", "Gaming"),
+            ThumbnailBgTemplate("bg_obsidian", "Matte Black", 0xFF18181BL, 0xFF09090BL, 0xFF00D4E5L, "", "", "Studio"),
+            ThumbnailBgTemplate("bg_amethyst", "Deep Violet", 0xFF3B0764L, 0xFF090510L, 0xFFC084FCL, "", "", "Abstract"),
+            ThumbnailBgTemplate("bg_crimson", "Crimson Dusk", 0xFF881337L, 0xFF12040BL, 0xFFFB7185L, "", "", "Cinema"),
+            ThumbnailBgTemplate("bg_ocean", "Deep Ocean", 0xFF0C4A6EL, 0xFF02101AL, 0xFF22D3EEL, "", "", "Nature"),
+            ThumbnailBgTemplate("bg_amber", "Warm Amber", 0xFF78350FL, 0xFF140903L, 0xFFFBBF24L, "", "", "Vlog"),
+            ThumbnailBgTemplate("bg_aurora", "Aurora Sky", 0xFF0F766EL, 0xFF1E1B4BL, 0xFF5EEAD4L, "", "", "Abstract"),
+            ThumbnailBgTemplate("bg_holi", "Holi Splash", 0xFF86198FL, 0xFF172554L, 0xFFF472B6L, "", "", "Festival"),
+            ThumbnailBgTemplate("bg_steel", "Graphite Metal", 0xFF334155L, 0xFF0F172AL, 0xFFE2E8F0L, "", "", "Abstract")
+        )
+        // Generate additional distinct categorized studio lighting palettes (fast, zero APK bloat)
+        val cats = listOf("Studio", "Neon", "Cinema", "Nature", "Festival", "Gaming", "Vlog", "Abstract")
+        val tops = longArrayOf(0xFF0B1F3AL, 0xFF3A0F2EL, 0xFF1A3A2AL, 0xFF3A220FL, 0xFF23133AL, 0xFF0F2E3AL, 0xFF3B1218L, 0xFF1B1B24L)
+        val bots = longArrayOf(0xFF030712L, 0xFF0A0308L, 0xFF040D09L, 0xFF100802L, 0xFF07040FL, 0xFF040B0EL, 0xFF0E0406L, 0xFF09090CL)
+        val accents = longArrayOf(0xFF00D4E5L, 0xFFFF2E93L, 0xFF34D399L, 0xFFFBBF24L, 0xFFA78BFAL, 0xFF38BDF8L, 0xFFF87171L, 0xFFE2E8F0L)
+        val generated = buildList(96) {
+            for (i in 0 until 96) {
+                val cIdx = i % cats.size
+                val tone = (i / cats.size) + 1
+                val shift = ((i * 19) and 0x1F).toLong()
+                val topColor = (tops[cIdx] + (shift shl 16) + (shift shl 4)) and 0xFFFFFFFFL
+                val botColor = (bots[cIdx] + (shift shl 8)) and 0xFFFFFFFFL
+                add(
+                    ThumbnailBgTemplate(
+                        id = "bg_gen_${cats[cIdx].lowercase(Locale.US)}_$i",
+                        name = "${cats[cIdx]} Tone $tone",
+                        colorTop = topColor or 0xFF000000L,
+                        colorBottom = botColor or 0xFF000000L,
+                        accentHex = accents[(cIdx + tone) % accents.size],
+                        sampleHeadline = "",
+                        sampleSubline = "",
+                        category = cats[cIdx]
+                    )
+                )
+            }
+        }
+        realPhotos + studioCore + generated
+    }
 
     val totalCount: Long by lazy {
         categories.size.toLong() * 10L * frameStyles.size.toLong() * palettes.size.toLong() * finishes.size.toLong()

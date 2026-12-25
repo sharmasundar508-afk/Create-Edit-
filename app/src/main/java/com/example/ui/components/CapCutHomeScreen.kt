@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
@@ -181,6 +182,7 @@ fun CapCutHomeScreen(
     onToggleAutoTrendingSync: (Boolean) -> Unit = {},
     onRefreshLiveTrending: (String) -> Unit = {},
     onStartScreenRecord: () -> Unit = {},
+    onOpenImageToVideo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -216,6 +218,7 @@ fun CapCutHomeScreen(
 
     val extraQuickTools = remember {
         listOf(
+            HomeQuickToolSpec("Photo→Video", Icons.Filled.AddPhotoAlternate, "quick_tool_photo_to_video", null),
             HomeQuickToolSpec("Camera", Icons.Filled.Videocam, "quick_tool_teleprompter", EditorTool.TELEPROMPTER_CAMERA),
             HomeQuickToolSpec("Screen Rec", Icons.Filled.VideoLibrary, "quick_tool_screen_rec", null),
             HomeQuickToolSpec("Titles", Icons.Filled.Title, "quick_tool_titles", EditorTool.TEXT_OVERLAY),
@@ -225,7 +228,10 @@ fun CapCutHomeScreen(
             HomeQuickToolSpec("Mask", Icons.Filled.Vignette, "quick_tool_mask", EditorTool.MASK),
             HomeQuickToolSpec("Crop", Icons.Filled.Crop, "quick_tool_crop", EditorTool.CROP),
             HomeQuickToolSpec("Noise Fix", Icons.Filled.NoiseAware, "quick_tool_noise", EditorTool.NOISE_REDUCE),
-            HomeQuickToolSpec("Studio", Icons.Filled.ContentCut, "quick_tool_studio", null)
+            HomeQuickToolSpec("Stock", Icons.Filled.Collections, "quick_tool_stock", null),
+            HomeQuickToolSpec("Studio", Icons.Filled.ContentCut, "quick_tool_studio", null),
+            HomeQuickToolSpec("Settings", Icons.Filled.Settings, "quick_tool_settings", null),
+            HomeQuickToolSpec(if (isSignedIn) "Account" else "Sign in", Icons.Filled.PersonOutline, "quick_tool_account", null)
         )
     }
 
@@ -241,29 +247,29 @@ fun CapCutHomeScreen(
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
         ) {
-            // Clean, Uncluttered Top Header
+            // Top Bar matching screenshot layout with crisp HD CE logo & CapCut colors
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.create_edit_icon_mark),
                         contentDescription = stringResource(R.string.cd_create_edit_logo),
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF010005))
+                            .background(Color(0xFF010206))
                             .border(1.dp, StudioBorder, CircleShape)
-                            .padding(2.dp)
                             .testTag("home_brand_logo")
                     )
                     Text(
@@ -274,23 +280,21 @@ fun CapCutHomeScreen(
                         ),
                         fontWeight = FontWeight.ExtraBold,
                         color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("home_brand_name")
                     )
-                    // Hybrid Offline + Online Studio live status badge
-                    val badgeColor = if (onlineNetworkState.isOnline) Color(0xFF1FA971) else Color(0xFFD99B26)
-                    val badgeText = if (onlineNetworkState.isOnline) {
-                        onlineNetworkState.transport.label
-                    } else {
-                        "Offline Studio"
-                    }
+                    val isOnline = onlineNetworkState.isOnline
+                    val netLabel = if (!isOnline) "Offline Studio" else onlineNetworkState.transport.label
+                    val badgeColor = if (isOnline) Color(0xFF10B981) else Color(0xFF6B7280)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(badgeColor.copy(alpha = 0.14f))
-                            .border(0.7.dp, badgeColor.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .border(0.7.dp, badgeColor.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                             .testTag("home_online_cloud_badge")
                     ) {
                         Box(
@@ -300,10 +304,11 @@ fun CapCutHomeScreen(
                                 .background(badgeColor)
                         )
                         Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor
+                            text = netLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isOnline) Color(0xFF047857) else TextMuted,
+                            maxLines = 1
                         )
                     }
                 }
@@ -314,67 +319,35 @@ fun CapCutHomeScreen(
                 ) {
                     IconButton(
                         onClick = onOpenCloudSync,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .testTag("home_header_cloud_sync_button")
+                        modifier = Modifier.testTag("home_header_cloud_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CloudUpload,
-                            contentDescription = "Cloud Sync & Community Templates",
+                            contentDescription = "Cloud Sync",
                             tint = ElectricBlue,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     IconButton(
                         onClick = { onQuickToolClick(EditorTool.TELEPROMPTER_CAMERA) },
-                        modifier = Modifier
-                            .size(42.dp)
-                            .testTag("home_header_camera_button")
+                        modifier = Modifier.testTag("home_header_camera_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Videocam,
-                            contentDescription = "Teleprompter Camera",
+                            contentDescription = "Camera",
                             tint = TextPrimary,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     IconButton(
                         onClick = onOpenStockMedia,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .testTag("home_header_stock_button")
+                        modifier = Modifier.testTag("home_header_stock_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Collections,
-                            contentDescription = "Stock Media Library",
+                            contentDescription = "Stock Media",
                             tint = CyanLaser,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("home_header_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = "Studio Settings & Exports",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onSignOut,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("home_header_sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PersonOutline,
-                            contentDescription = if (isSignedIn) "Sign Out of Cloud Account" else "Optional Cloud Sign-In",
-                            tint = if (isSignedIn) Color(0xFF34D399) else TextSecondary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
@@ -388,7 +361,7 @@ fun CapCutHomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 1. Clean 5-Slot Quick Tools Row + Expandable Pro Tray
+                    // 1. Primary 5-Slot Quick Tools Row (Voice | Enhance | Color | Cutout | More)
                     item(key = "quick_tools_grid") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
@@ -430,10 +403,13 @@ fun CapCutHomeScreen(
                                                     icon = spec.icon,
                                                     tag = spec.tag,
                                                     onClick = {
-                                                        if (spec.tag == "quick_tool_screen_rec") {
-                                                            onStartScreenRecord()
-                                                        } else {
-                                                            onQuickToolClick(spec.tool)
+                                                        when (spec.tag) {
+                                                            "quick_tool_photo_to_video" -> onOpenImageToVideo()
+                                                            "quick_tool_screen_rec" -> onStartScreenRecord()
+                                                            "quick_tool_stock" -> onOpenStockMedia()
+                                                            "quick_tool_settings" -> onOpenSettings()
+                                                            "quick_tool_account" -> onSignOut()
+                                                            else -> onQuickToolClick(spec.tool)
                                                         }
                                                     },
                                                     modifier = Modifier.weight(1f)
@@ -445,14 +421,13 @@ fun CapCutHomeScreen(
                                         }
                                     }
 
-                                    // Performance Auto-Tuner inside expanded tools tray so Home stays super clean
                                     if (deviceHardwareProfile != null) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .background(StudioElevated)
-                                                .border(1.dp, CyanLaser.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                                .border(0.8.dp, StudioBorder, RoundedCornerShape(12.dp))
                                                 .clickable { onOpenCacheManager() }
                                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                                                 .testTag("home_device_auto_tuner_card"),
@@ -465,23 +440,16 @@ fun CapCutHomeScreen(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Icon(Icons.Filled.Memory, contentDescription = null, tint = CyanLaser, modifier = Modifier.size(18.dp))
-                                                Column {
-                                                    Text(
-                                                        text = "Performance Auto-Tuner • ${deviceHardwareProfile.tier.badge}",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = TextPrimary
-                                                    )
-                                                    Text(
-                                                        text = "Score ${deviceHardwareProfile.performanceScore}/100 • ${deviceHardwareProfile.recommendedProxyHeight}p Proxy",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = TextSecondary
-                                                    )
-                                                }
+                                                Text(
+                                                    text = "Auto-Tuner • ${deviceHardwareProfile.tier.badge} (${deviceHardwareProfile.recommendedProxyHeight}p)",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = TextPrimary
+                                                )
                                             }
                                             Text(
                                                 text = "Tune ›",
-                                                style = MaterialTheme.typography.labelMedium,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = CyanLaser
                                             )
@@ -492,13 +460,13 @@ fun CapCutHomeScreen(
                         }
                     }
 
-                    // 2. Signature Aqua-to-Sky-Blue "+ New project" Hero Banner
+                    // 2. Signature Aqua-to-Blue "+ New project" Hero Banner
                     item(key = "hero_new_project") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(104.dp)
-                                .clip(RoundedCornerShape(18.dp))
+                                .height(114.dp)
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(
                                     Brush.horizontalGradient(
                                         listOf(CapCutCyanStart, CapCutCyanMid, CapCutBlueEnd)
@@ -510,7 +478,7 @@ fun CapCutHomeScreen(
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -518,43 +486,37 @@ fun CapCutHomeScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Color(0xFF090D16)),
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Color(0xFF0A0A0C)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Add,
                                             contentDescription = "New project",
                                             tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Text(
                                         text = "New project",
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 19.sp,
-                                            letterSpacing = (-0.2).sp
+                                            fontSize = 21.sp,
+                                            letterSpacing = (-0.3).sp
                                         ),
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF090D16)
+                                        color = Color(0xFF0A0A0C)
                                     )
                                 }
-                                Text(
-                                    text = "Select videos or photos to start editing",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF090D16).copy(alpha = 0.72f)
-                                )
                             }
                         }
                     }
 
-                    // 3. AI Studio & AI Assistant Pro Cards
-                    item(key = "hero_ai_suite") {
+                    // 3. Side-by-Side AI Studio & AI Assistant Cards
+                    item(key = "ai_cards_row") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -562,98 +524,120 @@ fun CapCutHomeScreen(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         Brush.linearGradient(
-                                            listOf(Color(0xFF1A1E2E), Color(0xFF13263A))
+                                            listOf(
+                                                CyanLaser.copy(alpha = 0.16f),
+                                                StudioElevated
+                                            )
                                         )
                                     )
                                     .border(1.dp, CyanLaser.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                                     .clickable { onOpenAiStudio() }
-                                    .padding(12.dp)
+                                    .padding(horizontal = 14.dp, vertical = 16.dp)
                                     .testTag("home_ai_studio_card"),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyanLaser, modifier = Modifier.size(18.dp))
-                                    Text("AI Studio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = "AI Studio",
+                                        tint = CyanLaser,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Text(
+                                        text = "AI Studio",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 1
+                                    )
                                 }
-                                Text(
-                                    "Voice • Image • Video",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CyanLaser,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
+
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         Brush.linearGradient(
-                                            listOf(Color(0xFF1E1A2E), Color(0xFF28193B))
+                                            listOf(
+                                                Color(0xFF7C3AED).copy(alpha = 0.24f),
+                                                StudioElevated
+                                            )
                                         )
                                     )
-                                    .border(1.dp, Color(0xFFA855F7).copy(alpha = 0.50f), RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                                     .clickable { onOpenAiAssistant() }
-                                    .padding(12.dp)
+                                    .padding(horizontal = 14.dp, vertical = 16.dp)
                                     .testTag("home_ai_assistant_card"),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = Color(0xFFC084FC), modifier = Modifier.size(18.dp))
-                                    Text("AI Assistant", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoFixHigh,
+                                        contentDescription = "AI Assistant",
+                                        tint = Color(0xFF7C3AED),
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Text(
+                                        text = "AI Assistant",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 1
+                                    )
                                 }
-                                Text(
-                                    "Scripts • Ideas • Help",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFD8B4FE),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }
 
-                    // 3B. Online Pro Creator Suite Strip (All 14 Competitor Flagship Modules 1 Tap Away)
+                    // 4. Online Pro Creator Suite Strip
                     item(key = "online_pro_creator_suite_strip") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(StudioElevated)
-                                .border(0.9.dp, CyanLaser.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .border(1.dp, StudioBorder, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyanLaser, modifier = Modifier.size(15.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = CyanLaser,
+                                        modifier = Modifier.size(17.dp)
+                                    )
                                     Text(
                                         text = "Online Pro Creator Suite",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
                                 }
                                 Text(
                                     text = "Open All ›",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                                     fontWeight = FontWeight.Bold,
                                     color = CyanLaser,
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .clickable { onOpenProCreatorSuite(0) }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
                                         .testTag("home_open_pro_suite_all")
                                 )
                             }
@@ -661,7 +645,7 @@ fun CapCutHomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf(
                                     "AI AutoCut" to 0,
@@ -675,19 +659,22 @@ fun CapCutHomeScreen(
                                     "Creator Hub" to 8
                                 ).forEach { (chipLabel, tabIdx) ->
                                     Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(StudioSurface)
-                                            .border(0.7.dp, StudioBorder, RoundedCornerShape(10.dp))
+                                            .border(0.9.dp, StudioBorder, RoundedCornerShape(10.dp))
                                             .clickable { onOpenProCreatorSuite(tabIdx) }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .padding(horizontal = 13.dp, vertical = 8.dp)
                                             .testTag("home_pro_chip_$tabIdx")
                                     ) {
                                         Text(
                                             text = chipLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                                             fontWeight = FontWeight.SemiBold,
-                                            color = TextPrimary
+                                            color = TextPrimary,
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -695,31 +682,30 @@ fun CapCutHomeScreen(
                         }
                     }
 
-                    // 4. Clickable Projects Folder Trigger + Templates Pill (All saved projects live inside!)
+                    // 5. Projects [count] › Button + Templates Pill
                     item(key = "projects_folder_row") {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(13.dp))
                                     .background(StudioElevated)
-                                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                                    .border(0.9.dp, StudioBorder, RoundedCornerShape(13.dp))
                                     .clickable { onOpenProjectsSheet() }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("home_open_projects_folder_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.FolderOpen,
-                                    contentDescription = "Open Projects folder",
+                                    contentDescription = "Projects",
                                     tint = CyanLaser,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                                 Text(
                                     text = "Projects",
@@ -727,16 +713,20 @@ fun CapCutHomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
                                 )
-                                Text(
-                                    text = "${savedProjects.size}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = CyanAccentText,
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(CyanLaser.copy(alpha = 0.14f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                                        .clip(RoundedCornerShape(50))
+                                        .background(CyanLaser.copy(alpha = 0.16f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "${savedProjects.size}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = CyanLaser
+                                    )
+                                }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
@@ -747,24 +737,25 @@ fun CapCutHomeScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(CyanLaser.copy(alpha = 0.11f))
-                                    .border(1.dp, CyanLaser.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(StudioElevated)
+                                    .border(0.9.dp, CyanLaser.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
                                     .clickable { activeTab = HomeBottomTab.TEMPLATES }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("home_browse_all_templates_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.AutoAwesome,
                                     contentDescription = null,
-                                    tint = CyanAccentText,
-                                    modifier = Modifier.size(14.dp)
+                                    tint = CyanLaser,
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = "Templates",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                                     fontWeight = FontWeight.SemiBold,
                                     color = CyanAccentText
                                 )
@@ -772,7 +763,7 @@ fun CapCutHomeScreen(
                         }
                     }
 
-                    // 5. Premium Creator Support & Instagram Contact Card (directly below Projects!)
+                    // 6. Full Creator Support Instagram Card matching screenshot
                     item(key = "creator_instagram_support_card") {
                         CreatorInstagramSupportCard(
                             onOpenInstagram = {
@@ -785,254 +776,117 @@ fun CapCutHomeScreen(
                     }
 
                     item(key = "home_bottom_pad") {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
             } else {
-                // Templates Tab Content (Community Marketplace + Instant Starter Templates)
+                // Clean CapCut-style Vertical Reels Templates Feed
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item(key = "community_marketplace_banner") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF0F2942), Color(0xFF1D1B4B))
-                                    )
-                                )
-                                .border(1.dp, CyanLaser.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                                .clickable { onOpenCommunityMarketplace() }
-                                .padding(14.dp)
-                                .testTag("home_open_community_marketplace_banner"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = CyanLaser, modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = "Community Template Marketplace",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
-                                    )
-                                }
-                                Text(
-                                    text = "Browse, apply & publish creator LUTs, Reels effects & titles",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CyanLaser
-                                )
-                            }
-                            Text(
-                                text = "Explore ›",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF090D16),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(CyanLaser)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
-                    item(key = "templates_tab_header") {
+                    item(key = "templates_search_bar") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Trending & Starter Templates",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = formatAutoSyncStatusLabel(
-                                        liveCount = liveTrendingTemplates.size,
-                                        studioCount = StarterTemplateCatalog.allTemplates.size,
-                                        autoEnabled = autoTrendingSyncEnabled,
-                                        lastSyncedMs = lastTrendingSyncTimeMs,
-                                        isOnline = onlineNetworkState.isOnline
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                IconButton(
-                                    onClick = { onRefreshLiveTrending(templateSearchQuery) },
-                                    enabled = !isRefreshingTrending && !isLoadingTemplate,
-                                    modifier = Modifier.testTag("home_refresh_trending_button")
-                                ) {
-                                    if (isRefreshingTrending) {
-                                        CircularProgressIndicator(
-                                            color = CyanLaser,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Filled.Refresh,
-                                            contentDescription = "Sync live online trending templates",
-                                            tint = CyanAccentText
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = if (autoTrendingSyncEnabled) "Auto ON" else "Auto OFF",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (autoTrendingSyncEnabled) Color(0xFF10B981) else TextSecondary,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            if (autoTrendingSyncEnabled) Color(0x2210B981) else StudioElevated
-                                        )
-                                        .border(
-                                            0.8.dp,
-                                            if (autoTrendingSyncEnabled) Color(0xFF10B981).copy(alpha = 0.6f) else StudioBorder,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .clickable { onToggleAutoTrendingSync(!autoTrendingSyncEnabled) }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                        .testTag("home_auto_trending_toggle")
-                                )
-                                Text(
-                                    text = "Catalog",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CyanAccentText,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(CyanLaser.copy(alpha = 0.14f))
-                                        .clickable { onBrowseAllTemplates() }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    if (trendingTopicsBanner.isNotEmpty()) {
-                        item(key = "templates_live_topic_chips") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Live Trends:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF10B981)
-                                )
-                                trendingTopicsBanner.forEach { topic ->
+                            OutlinedTextField(
+                                value = templateSearchQuery,
+                                onValueChange = { templateSearchQuery = it },
+                                placeholder = {
                                     Text(
-                                        text = "#$topic",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = CyanAccentText,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(RoundedCornerShape(50))
-                                            .background(StudioElevated)
-                                            .border(0.8.dp, CyanLaser.copy(alpha = 0.45f), RoundedCornerShape(50))
-                                            .clickable {
-                                                templateSearchQuery = topic
-                                                onRefreshLiveTrending(topic)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        "Search reels templates...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                },
+                                trailingIcon = {
+                                    if (templateSearchQuery.isNotBlank()) {
+                                        IconButton(onClick = { templateSearchQuery = "" }) {
+                                            Icon(Icons.Filled.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(999.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = StudioElevated,
+                                    unfocusedContainerColor = StudioElevated,
+                                    focusedBorderColor = CyanLaser,
+                                    unfocusedBorderColor = StudioBorder,
+                                    focusedTextColor = TextPrimary,
+                                    unfocusedTextColor = TextPrimary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("home_template_search_input")
+                            )
+                            IconButton(
+                                onClick = { onRefreshLiveTrending(templateSearchQuery) },
+                                enabled = !isRefreshingTrending && !isLoadingTemplate,
+                                modifier = Modifier.testTag("home_refresh_trending_button")
+                            ) {
+                                if (isRefreshingTrending) {
+                                    CircularProgressIndicator(color = CyanLaser, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                } else {
+                                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh trending", tint = CyanLaser)
                                 }
+                            }
+                            IconButton(
+                                onClick = onOpenCommunityMarketplace,
+                                modifier = Modifier.testTag("home_open_community_marketplace_banner")
+                            ) {
+                                Icon(Icons.Filled.CloudUpload, contentDescription = "Community templates", tint = TextPrimary)
                             }
                         }
                     }
 
-                    item(key = "templates_search_bar") {
-                        OutlinedTextField(
-                            value = templateSearchQuery,
-                            onValueChange = { templateSearchQuery = it },
-                            placeholder = {
-                                Text(
-                                    "Search trending templates (phonk, anime, desi, vlog...)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Search, contentDescription = null, tint = CyanAccentText)
-                            },
-                            trailingIcon = {
-                                if (templateSearchQuery.isNotBlank()) {
-                                    IconButton(onClick = { templateSearchQuery = "" }) {
-                                        Icon(Icons.Filled.Close, contentDescription = "Clear template search", tint = TextSecondary)
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = StudioSurface,
-                                unfocusedContainerColor = StudioSurface,
-                                focusedBorderColor = CyanLaser,
-                                unfocusedBorderColor = StudioBorder,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("home_template_search_input")
-                        )
-                    }
-
-                    item(key = "templates_feed_filters") {
+                    item(key = "templates_categories") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            TemplateCategory.entries.forEach { cat ->
+                                val active = selectedTemplateCategory == cat
+                                Text(
+                                    text = cat.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                    color = if (active) Color(0xFF0A0A0C) else TextSecondary,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (active) CyanLaser else StudioElevated)
+                                        .clickable { selectedTemplateCategory = cat }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                                        .testTag("home_tpl_cat_${cat.name.lowercase()}")
+                                )
+                            }
                             TemplateFeedFilter.entries.forEach { feed ->
-                                FilterChip(
-                                    selected = selectedTemplateFeed == feed,
-                                    onClick = { selectedTemplateFeed = feed },
-                                    leadingIcon = if (feed == TemplateFeedFilter.TRENDING) {
-                                        { Icon(Icons.Filled.Whatshot, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else null,
-                                    label = {
-                                        Text(
-                                            text = feed.label,
-                                            fontWeight = if (selectedTemplateFeed == feed) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFFEC4899),
-                                        selectedLabelColor = Color.White,
-                                        selectedLeadingIconColor = Color.White,
-                                        containerColor = StudioSurface,
-                                        labelColor = TextPrimary
-                                    ),
-                                    modifier = Modifier.testTag("home_tpl_feed_${feed.name.lowercase()}")
+                                val active = selectedTemplateFeed == feed
+                                Text(
+                                    text = feed.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) Color.White else TextMuted,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (active) Color(0xFFEC4899) else StudioSurface)
+                                        .border(0.7.dp, StudioBorder, RoundedCornerShape(50))
+                                        .clickable { selectedTemplateFeed = feed }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .testTag("home_tpl_feed_${feed.name.lowercase()}")
                                 )
                             }
                         }
@@ -1050,31 +904,6 @@ fun CapCutHomeScreen(
                                     .background(Color(0x33EF4444))
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
-                        }
-                    }
-
-                    item(key = "templates_categories") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TemplateCategory.entries.forEach { cat ->
-                                val active = selectedTemplateCategory == cat
-                                Text(
-                                    text = cat.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) Color.White else TextSecondary,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (active) ElectricBlue else StudioSurface)
-                                        .clickable { selectedTemplateCategory = cat }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                                        .testTag("home_tpl_cat_${cat.name.lowercase()}")
-                                )
-                            }
                         }
                     }
 
@@ -1203,112 +1032,108 @@ private fun CreatorInstagramSupportCard(
     onOpenInstagram: () -> Unit
 ) {
     val instaGradient = remember {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFFF58529),
-                Color(0xFFDD2A7B),
-                Color(0xFF8134AF),
-                Color(0xFF515BD4)
-            )
+        Brush.horizontalGradient(
+            listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF), Color(0xFF515BD4))
         )
     }
 
-    Box(
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF141726),
-                        Color(0xFF10121E),
-                        Color(0xFF171122)
-                    )
+                    listOf(Color(0xFFFFF1F6), Color(0xFFFFFFFF))
                 )
             )
             .border(
-                width = 1.2.dp,
-                brush = Brush.linearGradient(
+                1.dp,
+                Brush.horizontalGradient(
                     listOf(
-                        Color(0xFFDD2A7B).copy(alpha = 0.55f),
-                        Color(0xFF8134AF).copy(alpha = 0.35f),
-                        CyanLaser.copy(alpha = 0.35f)
+                        Color(0xFFDD2A7B).copy(alpha = 0.45f),
+                        Color(0xFF8134AF).copy(alpha = 0.30f),
+                        CyanLaser.copy(alpha = 0.40f)
                     )
                 ),
-                shape = RoundedCornerShape(22.dp)
+                RoundedCornerShape(22.dp)
             )
             .padding(horizontal = 20.dp, vertical = 22.dp)
-            .testTag("home_creator_instagram_card")
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xFFDD2A7B).copy(alpha = 0.12f))
+                .border(0.8.dp, Color(0xFFDD2A7B).copy(alpha = 0.40f), RoundedCornerShape(50))
+                .padding(horizontal = 14.dp, vertical = 5.dp)
         ) {
-            // Subtle pill badge
             Text(
                 text = "CREATOR SUPPORT",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    letterSpacing = 1.8.sp
+                    fontSize = 10.5.sp,
+                    letterSpacing = 1.6.sp
                 ),
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFFF472B6),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFFDD2A7B).copy(alpha = 0.14f))
-                    .border(0.8.dp, Color(0xFFDD2A7B).copy(alpha = 0.45f), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFBE185D)
             )
+        }
 
-            // Stylish, elevated message text
-            Text(
-                text = "If you have any problems using this app, you can let me know on Instagram.",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    lineHeight = 25.sp,
-                    letterSpacing = 0.1.sp
-                ),
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 6.dp)
-            )
+        Text(
+            text = "If you have any problems using this app, you can let me know on Instagram.",
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 18.sp,
+                lineHeight = 25.sp
+            ),
+            fontWeight = FontWeight.Medium,
+            color = TextPrimary,
+            textAlign = TextAlign.Center
+        )
 
-            // Premium Clickable Instagram Link Button
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(instaGradient)
+                .clickable(onClick = onOpenInstagram)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .testTag("home_instagram_link_button")
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(instaGradient)
-                    .clickable(onClick = onOpenInstagram)
-                    .padding(horizontal = 16.dp, vertical = 13.dp)
-                    .testTag("home_instagram_link_button")
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.18f))
             ) {
-                InstagramGlyph(modifier = Modifier.size(22.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "@sundarrsharma",
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Tap to message on Instagram",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.88f)
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Open Instagram profile",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
+                InstagramGlyph(modifier = Modifier.size(20.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "@sundarrsharma",
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Tap to message on Instagram",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 1
                 )
             }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Open Instagram",
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

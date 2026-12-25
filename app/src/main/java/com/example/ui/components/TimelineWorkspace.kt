@@ -64,7 +64,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -147,6 +149,7 @@ fun TimelineWorkspace(
     activeTransitionAfterClipId: String? = null,
     playheadMsFlow: StateFlow<Long>? = null,
     playheadMs: Long = 0L,
+    isPlaying: Boolean = false,
     totalDurationMs: Long,
     timelineZoomDpPerSec: Float = TimelineScaleMath.DEFAULT_DP_PER_SEC,
     audioTrackTitle: String?,
@@ -225,7 +228,7 @@ fun TimelineWorkspace(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(EditorDarkBg)
+            .background(EditorDarkSurface)
             .padding(top = 2.dp, bottom = 4.dp)
     ) {
         // Subtle compact CapCut dark track header & zoom controls
@@ -244,61 +247,71 @@ fun TimelineWorkspace(
                     .horizontalScroll(rememberScrollState())
             ) {
                 if (clips.isNotEmpty()) {
-                    Text(
-                        text = if (textOverlays.isEmpty()) "+ Text" else "T(${textOverlays.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (textOverlays.isEmpty()) EditorTextSecondary else AmberSpeed,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (textOverlays.isEmpty()) EditorDarkCard else AmberSpeed.copy(alpha = 0.20f))
-                            .clickable { onOpenTextTool() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("timeline_text_header_button")
-                    )
-                    Text(
-                        text = if (effectClips.isEmpty()) "+ FX" else "FX(${effectClips.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (effectClips.isEmpty()) EditorTextSecondary else VioletEffect,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (effectClips.isEmpty()) EditorDarkCard else VioletEffect.copy(alpha = 0.20f))
-                            .clickable { onOpenEffectsTool() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("timeline_fx_header_button")
-                    )
-                    Text(
-                        text = if (stickerOverlays.isEmpty()) "+ Stk" else "Stk(${stickerOverlays.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (stickerOverlays.isEmpty()) EditorTextSecondary else Color(0xFFF472B6),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (stickerOverlays.isEmpty()) EditorDarkCard else Color(0xFFEC4899).copy(alpha = 0.20f))
-                            .clickable { onOpenStickersTool() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("timeline_sticker_header_button")
-                    )
-                    Text(
-                        text = if (overlayClips.isEmpty()) "+ PiP" else "PiP(${overlayClips.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (overlayClips.isEmpty()) EditorTextSecondary else CyanLaser,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (overlayClips.isEmpty()) EditorDarkCard else CyanLaser.copy(alpha = 0.18f))
-                            .clickable { onOpenPipTool() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("timeline_pip_header_button")
-                    )
-                    Text(
-                        text = if (adjustmentLayers.isEmpty()) "+ Adj" else "Adj(${adjustmentLayers.size})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (adjustmentLayers.isEmpty()) EditorTextSecondary else Color(0xFFC084FC),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (adjustmentLayers.isEmpty()) EditorDarkCard else Color(0xFFA855F7).copy(alpha = 0.22f))
-                            .clickable { onOpenAdjustmentLayerTool() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .testTag("timeline_adj_header_button")
-                    )
+                    if (textOverlays.isNotEmpty()) {
+                        Text(
+                            text = "T(${textOverlays.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberSpeed,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(AmberSpeed.copy(alpha = 0.20f))
+                                .clickable { onOpenTextTool() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("timeline_text_header_button")
+                        )
+                    }
+                    if (effectClips.isNotEmpty()) {
+                        Text(
+                            text = "FX(${effectClips.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = VioletEffect,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(VioletEffect.copy(alpha = 0.20f))
+                                .clickable { onOpenEffectsTool() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("timeline_fx_header_button")
+                        )
+                    }
+                    if (stickerOverlays.isNotEmpty()) {
+                        Text(
+                            text = "Stk(${stickerOverlays.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFF472B6),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFFEC4899).copy(alpha = 0.20f))
+                                .clickable { onOpenStickersTool() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("timeline_sticker_header_button")
+                        )
+                    }
+                    if (overlayClips.isNotEmpty()) {
+                        Text(
+                            text = "PiP(${overlayClips.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyanLaser,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(CyanLaser.copy(alpha = 0.18f))
+                                .clickable { onOpenPipTool() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("timeline_pip_header_button")
+                        )
+                    }
+                    if (adjustmentLayers.isNotEmpty()) {
+                        Text(
+                            text = "Adj(${adjustmentLayers.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFC084FC),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color(0xFFA855F7).copy(alpha = 0.22f))
+                                .clickable { onOpenAdjustmentLayerTool() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("timeline_adj_header_button")
+                        )
+                    }
                     Text(
                         text = if (magneticSnapEnabled) "Snap ON" else "Snap",
                         style = MaterialTheme.typography.labelSmall,
@@ -503,11 +516,6 @@ fun TimelineWorkspace(
                             fontWeight = FontWeight.Bold,
                             color = EditorTextPrimary
                         )
-                        Text(
-                            text = "Video or photos",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EditorTextSecondary
-                        )
                     }
                 }
 
@@ -525,21 +533,16 @@ fun TimelineWorkspace(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
                             imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = "Starter templates",
+                            contentDescription = "Templates",
                             tint = CyanLaser,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Starter Templates",
+                            text = "Templates",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = EditorTextPrimary
-                        )
-                        Text(
-                            text = "Ready-made edits",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CyanLaser
                         )
                     }
                 }
@@ -577,6 +580,30 @@ fun TimelineWorkspace(
                 scrollState.scrollTo(target.roundToInt().coerceIn(0, scrollState.maxValue.coerceAtLeast(0)))
             }
 
+            // Isolated zero-UI auto-follow helper so 60fps playhead ticks NEVER recompose clips/waveforms
+            if (isPlaying && playheadMsFlow != null && !isActivelyPinching) {
+                IsolatedTimelineAutoFollowEffect(
+                    playheadMsFlow = playheadMsFlow,
+                    scrollState = scrollState,
+                    pxPerSecond = pxPerSecond,
+                    sideGutterPx = sideGutterPx,
+                    densityScale = density.density,
+                    isActivelyPinching = isActivelyPinching
+                )
+            }
+
+            // Reverse CapCut sync: dragging/scrolling the timeline manually while paused live-seeks the video
+            val latestOnSeekTo by rememberUpdatedState(onSeekTo)
+            LaunchedEffect(scrollState.value, isPlaying, isActivelyPinching, pxPerSecond, totalDurationMs) {
+                if (!isPlaying && scrollState.isScrollInProgress && !isActivelyPinching && totalDurationMs > 0L) {
+                    val pxPerMs = (pxPerSecond.value * density.density) / 1000f
+                    if (pxPerMs > 0f) {
+                        val seekMs = (scrollState.value / pxPerMs).toLong().coerceIn(0L, totalDurationMs)
+                        latestOnSeekTo(seekMs)
+                    }
+                }
+            }
+
             val extraAudioRowsCount = extraAudioTracks.size.coerceAtMost(6)
             val containerHeightDp = 136.dp +
                 (if (overlayClips.isNotEmpty()) 33.dp else 0.dp) +
@@ -590,7 +617,7 @@ fun TimelineWorkspace(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(containerHeightDp)
-                    .background(EditorDarkBg)
+                    .background(EditorDarkSurface)
             ) {
                 Box(
                     modifier = Modifier
@@ -668,14 +695,14 @@ fun TimelineWorkspace(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (isSelectedClipMuted) "Muted" else "Mute clip\naudio",
+                                text = if (isSelectedClipMuted) "Muted" else "Mute",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.5.sp,
-                                    lineHeight = 10.sp
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.sp
                                 ),
-                                color = if (isSelectedClipMuted) CyanLaser else EditorTextSecondary,
+                                color = if (isSelectedClipMuted) Color(0xFFEF4444) else EditorTextSecondary,
                                 textAlign = TextAlign.Center,
-                                maxLines = 2
+                                maxLines = 1
                             )
                         }
 
@@ -904,12 +931,12 @@ fun TimelineWorkspace(
                                     modifier = dragModifier
                                 )
                             }
-                            // Signature CapCut crisp white square "+" append-clip button
+                            // Exact HTML CapCut crisp white rounded square "+" append-clip button
                             Box(
                                 modifier = Modifier
-                                    .padding(start = 6.dp)
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(7.dp))
+                                    .padding(start = 10.dp)
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(Color.White)
                                     .clickable { onAddClip() }
                                     .testTag("timeline_append_clip_button"),
@@ -918,8 +945,8 @@ fun TimelineWorkspace(
                                 Icon(
                                     imageVector = Icons.Filled.Add,
                                     contentDescription = "Append clip",
-                                    tint = Color(0xFF121212),
-                                    modifier = Modifier.size(19.dp)
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -994,21 +1021,21 @@ fun TimelineWorkspace(
                                 } else {
                                     Box(
                                         modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(Brush.linearGradient(listOf(StudioElevated, StudioCard)))
+                                            .size(20.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(Color.White)
                                             .border(
-                                                width = if (isEditingJunction) 2.dp else 1.dp,
-                                                color = if (isEditingJunction) ElectricBlue else StudioBorder,
-                                                shape = RoundedCornerShape(7.dp)
+                                                width = if (isEditingJunction) 2.dp else 0.dp,
+                                                color = if (isEditingJunction) CyanLaser else Color.Transparent,
+                                                shape = RoundedCornerShape(4.dp)
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.CompareArrows,
                                             contentDescription = cd,
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(15.dp)
+                                            tint = Color.Black,
+                                            modifier = Modifier.size(13.dp)
                                         )
                                     }
                                 }
@@ -1146,6 +1173,32 @@ private fun IsolatedPlayheadScrubberRow(
 }
 
 @Composable
+private fun IsolatedTimelineAutoFollowEffect(
+    playheadMsFlow: StateFlow<Long>,
+    scrollState: androidx.compose.foundation.ScrollState,
+    pxPerSecond: Dp,
+    sideGutterPx: Float,
+    densityScale: Float,
+    isActivelyPinching: Boolean
+) {
+    val liveMs by playheadMsFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(liveMs, pxPerSecond, sideGutterPx, isActivelyPinching) {
+        if (!scrollState.isScrollInProgress && !isActivelyPinching) {
+            val playheadPx = sideGutterPx + ((liveMs / 1000f) * pxPerSecond.value * densityScale)
+            val maxScroll = scrollState.maxValue.coerceAtLeast(0)
+            if (maxScroll > 0) {
+                val targetScroll = (playheadPx - sideGutterPx - 140f * densityScale)
+                    .roundToInt()
+                    .coerceIn(0, maxScroll)
+                if (abs(scrollState.value - targetScroll) > 6) {
+                    scrollState.scrollTo(targetScroll)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun IsolatedPlayheadNeedle(
     playheadMsFlow: StateFlow<Long>?,
     fallbackPlayheadMs: Long,
@@ -1171,23 +1224,24 @@ private fun IsolatedPlayheadNeedle(
             }
     ) {
         val cx = size.width * 0.5f
-        // Signature CapCut crisp white vertical playhead needle
+        // Exact HTML reference: crisp glowing White CapCut playhead needle with rounded white handle cap
         drawLine(
-            color = Color.Black.copy(alpha = 0.45f),
-            start = Offset(cx, 16f),
+            color = Color.White.copy(alpha = 0.28f),
+            start = Offset(cx, 10f),
             end = Offset(cx, size.height),
-            strokeWidth = 5f
+            strokeWidth = 7f
         )
         drawLine(
             color = Color.White,
-            start = Offset(cx, 16f),
+            start = Offset(cx, 10f),
             end = Offset(cx, size.height),
             strokeWidth = 2.6f
         )
-        drawCircle(
+        drawRoundRect(
             color = Color.White,
-            radius = 3.5f,
-            center = Offset(cx, 18f)
+            topLeft = Offset(cx - 5f, 4f),
+            size = Size(10f, 10f),
+            cornerRadius = CornerRadius(3f, 3f)
         )
     }
 }
@@ -1208,8 +1262,8 @@ private fun TextOverlayTrackRow(
             .width(totalTrackWidthDp.coerceAtLeast(160.dp))
             .height(28.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(AmberSpeed.copy(alpha = 0.08f))
-            .border(1.dp, AmberSpeed.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
+            .background(Color(0xFF7C2D12).copy(alpha = 0.24f))
+            .border(1.dp, Color(0xFFF97316).copy(alpha = 0.35f), RoundedCornerShape(6.dp))
             .testTag("timeline_text_track")
     ) {
         textOverlays.forEachIndexed { idx, item ->
@@ -1221,23 +1275,22 @@ private fun TextOverlayTrackRow(
                     .offset(x = startOffsetDp, y = 1.dp)
                     .width(blockWidthDp)
                     .height(26.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(5.dp))
                     .background(
                         if (item.isHidden) EditorDarkCard.copy(alpha = 0.72f)
-                        else if (isSelected) AmberSpeed.copy(alpha = 0.42f)
-                        else AmberSpeed.copy(alpha = 0.24f)
+                        else Color(0xFF7C2D12)
                     )
                     .border(
                         width = if (isSelected) 1.8.dp else 1.dp,
-                        color = if (isSelected) Color.White else AmberSpeed,
-                        shape = RoundedCornerShape(6.dp)
+                        color = if (isSelected) Color.White else Color(0xFFF97316),
+                        shape = RoundedCornerShape(5.dp)
                     )
                     .clickable { onSelectTextOverlay(item.id) }
                     .pointerInput(item.id, item.startTimeMs, item.isLocked, pxPerSecond) {
                         if (item.isLocked) return@pointerInput
                         detectHorizontalDragGestures { change, dragAmount ->
                             change.consume()
-                            val pxPerSec = with(density) { pxPerSecond.toPx() }
+                            val pxPerSec = with(density) { pxPerSecond.toPx().coerceAtLeast(1f) }
                             val deltaMs = ((dragAmount / pxPerSec) * 1000f).toLong()
                             onDragTextOverlayStartMs(item.id, (item.startTimeMs + deltaMs).coerceAtLeast(0L))
                         }
@@ -1775,7 +1828,7 @@ private fun TimelineClipBlock(
 ) {
     val density = LocalDensity.current
     val borderColor = if (isSelected) Color.White else EditorDarkBorder
-    val borderWidth = if (isSelected) 2.dp else 0.8.dp
+    val borderWidth = if (isSelected) 2.5.dp else 1.dp
 
     val visiblePeaks = remember(clip.waveformPeaks, clip.sourceDurationMs, clip.trimStartMs, clip.trimEndMs, widthDp) {
         if (clip.waveformPeaks.isEmpty() || clip.isImage) emptyList()
@@ -2355,20 +2408,20 @@ private fun AudioTrackStrip(
             .height(34.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(
-                if (active) Color(0xFF0E7490).copy(alpha = 0.38f) else EditorDarkCard
+                if (active) Color(0xFF134E4A) else Color(0xFF18181B)
             )
             .border(
-                0.8.dp,
-                if (active) CyanLaser.copy(alpha = 0.65f) else EditorDarkBorder,
-                RoundedCornerShape(6.dp)
+                1.dp,
+                if (active) Color(0xFF14B8A6) else Color(0xFF3F3F46),
+                RoundedCornerShape(5.dp)
             )
             .clickable(onClick = onClick)
             .then(
                 if (active) {
-                    Modifier.pointerInput(audioStartOffsetMs, totalDurationMs) {
+                    Modifier.pointerInput(audioStartOffsetMs, totalDurationMs, pxPerSecond) {
                         detectHorizontalDragGestures { change, dragAmount ->
                             change.consume()
-                            val pxPerSec = with(density) { pxPerSecond.toPx() }
+                            val pxPerSec = with(density) { pxPerSecond.toPx().coerceAtLeast(1f) }
                             val deltaMs = ((dragAmount / pxPerSec) * 1000f).toLong()
                             onDragOffsetMs((audioStartOffsetMs + deltaMs).coerceAtLeast(0L))
                         }
@@ -2380,7 +2433,7 @@ private fun AudioTrackStrip(
         if (active && mappedPeaks.isNotEmpty()) {
             WaveformBarsCanvas(
                 peaks = mappedPeaks,
-                barColor = CyanLaser.copy(alpha = 0.58f),
+                barColor = Color(0xFF2DD4BF).copy(alpha = 0.78f),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 3.dp, vertical = 3.dp)

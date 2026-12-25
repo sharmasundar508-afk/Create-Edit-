@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
@@ -105,6 +106,7 @@ import com.example.ui.theme.CyanLaser
 import com.example.ui.theme.EditorDarkBg
 import com.example.ui.theme.EditorDarkBorder
 import com.example.ui.theme.EditorDarkCard
+import com.example.ui.theme.EditorDarkSurface
 import com.example.ui.theme.EditorTextPrimary
 import com.example.ui.theme.EditorTextSecondary
 import com.example.ui.theme.RoseTrim
@@ -149,6 +151,7 @@ fun ToolsBar(
     pinnedToolIds: List<String> = LocalPreferencesStore.DEFAULT_PINNED_TOOL_IDS,
     recentToolIds: List<String> = emptyList(),
     onTogglePinTool: (EditorTool) -> Unit = {},
+    onOpenMaterials: () -> Unit = {},
     applyNavBarPadding: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -181,411 +184,19 @@ fun ToolsBar(
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(0.6.dp)
-                .background(EditorDarkBorder)
+                .height(0.8.dp)
+                .background(EditorDarkCard)
         )
 
-        // Quick Search + Pinned Favorites + All Tools Strip (fast access without clutter)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Search toggle button (>= 48dp touch target)
+        if (!inClipEditSubmenu) {
+            // Single clean CapCut-style main bottom toolbar line — NO extra boxes, NO "All (54)" strip, zero removed tools
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isInlineSearchOpen) CyanLaser.copy(alpha = 0.16f) else EditorDarkCard)
-                    .border(
-                        0.7.dp,
-                        if (isInlineSearchOpen) CyanLaser else EditorDarkBorder,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable {
-                        isInlineSearchOpen = !isInlineSearchOpen
-                        if (!isInlineSearchOpen) inlineSearchQuery = ""
-                    }
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("tool_search_toggle_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = "Search studio tools",
-                    tint = if (isInlineSearchOpen) CyanLaser else EditorTextPrimary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Find",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isInlineSearchOpen) CyanLaser else EditorTextPrimary
-                )
-            }
-
-            // Clean Quick Mode chip (shows only the top 7 essential daily creator tools, zero clutter)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.QUICK) {
-                            CyanLaser.copy(alpha = 0.16f)
-                        } else EditorDarkCard
-                    )
-                    .border(
-                        0.7.dp,
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.QUICK) CyanLaser else EditorDarkBorder,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable {
-                        isInlineSearchOpen = false
-                        inClipEditSubmenu = false
-                        dockModeName = DockViewMode.QUICK.name
-                    }
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("tools_mode_quick")
-            ) {
-                Text(
-                    text = "Quick",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    fontWeight = if (!isInlineSearchOpen && dockMode == DockViewMode.QUICK) {
-                        FontWeight.Bold
-                    } else FontWeight.Medium,
-                    color = if (!isInlineSearchOpen && dockMode == DockViewMode.QUICK) {
-                        CyanLaser
-                    } else EditorTextSecondary
-                )
-            }
-
-            // Dock mode chip
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.STANDARD) {
-                            CyanLaser.copy(alpha = 0.16f)
-                        } else EditorDarkCard
-                    )
-                    .border(
-                        0.7.dp,
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.STANDARD) CyanLaser else EditorDarkBorder,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable {
-                        isInlineSearchOpen = false
-                        dockModeName = DockViewMode.STANDARD.name
-                    }
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                    .testTag("tools_mode_dock")
-            ) {
-                Text(
-                    text = "Dock",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    fontWeight = if (!isInlineSearchOpen && dockMode == DockViewMode.STANDARD) {
-                        FontWeight.Bold
-                    } else FontWeight.Medium,
-                    color = if (!isInlineSearchOpen && dockMode == DockViewMode.STANDARD) {
-                        CyanLaser
-                    } else EditorTextSecondary
-                )
-            }
-
-            // Pinned Favorites mode chip
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.PINNED) {
-                            AmberSpeed.copy(alpha = 0.18f)
-                        } else EditorDarkCard
-                    )
-                    .border(
-                        0.7.dp,
-                        if (!isInlineSearchOpen && dockMode == DockViewMode.PINNED) AmberSpeed else EditorDarkBorder,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable {
-                        isInlineSearchOpen = false
-                        inClipEditSubmenu = false
-                        dockModeName = DockViewMode.PINNED.name
-                    }
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("tools_mode_pinned")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = AmberSpeed,
-                    modifier = Modifier.size(12.dp)
-                )
-                Text(
-                    text = "Pinned (${pinnedTools.size})",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    fontWeight = if (!isInlineSearchOpen && dockMode == DockViewMode.PINNED) {
-                        FontWeight.Bold
-                    } else FontWeight.Medium,
-                    color = if (!isInlineSearchOpen && dockMode == DockViewMode.PINNED) {
-                        AmberSpeed
-                    } else EditorTextSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // All Tools Finder sheet trigger
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(EditorDarkCard)
-                    .border(0.7.dp, EditorDarkBorder, RoundedCornerShape(10.dp))
-                    .clickable { showAllToolsSheet = true }
-                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                    .testTag("tools_mode_all")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Apps,
-                    contentDescription = "Open all ${EditorToolCatalog.allTools.size} tools",
-                    tint = CyanLaser,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = "All (${EditorToolCatalog.allTools.size})",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = EditorTextPrimary
-                )
-            }
-        }
-
-        if (isInlineSearchOpen) {
-            // Instant Inline Search Input + Matching Tools Dock
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(EditorDarkCard)
-                    .border(0.8.dp, CyanLaser.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = CyanLaser,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (inlineSearchQuery.isEmpty()) {
-                        Text(
-                            text = "Type a tool: green screen, captions, mic, lut...",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                            color = EditorTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    BasicTextField(
-                        value = inlineSearchQuery,
-                        onValueChange = { inlineSearchQuery = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.labelMedium.copy(
-                            color = EditorTextPrimary,
-                            fontSize = 12.5.sp
-                        ),
-                        cursorBrush = SolidColor(CyanLaser),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("tool_inline_search_input")
-                    )
-                }
-                if (inlineSearchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { inlineSearchQuery = "" },
-                        modifier = Modifier.testTag("tool_inline_search_clear")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Clear tool search",
-                            tint = EditorTextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            val searchResults = remember(inlineSearchQuery, recentTools, pinnedTools) {
-                if (inlineSearchQuery.isBlank()) {
-                    (recentTools + pinnedTools).distinctBy { it.tool }
-                } else {
-                    EditorToolCatalog.searchTools(inlineSearchQuery)
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (searchResults.isEmpty()) {
-                    Text(
-                        text = "No matching tool — try \"All\" to browse categories",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = EditorTextSecondary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
-                    )
-                } else {
-                    searchResults.forEach { meta ->
-                        CapCutDarkDockItem(
-                            label = meta.label,
-                            icon = meta.icon,
-                            isActive = activeTool == meta.tool,
-                            enabled = meta.isEnabled(hasClips, hasSelectedClip),
-                            tag = "tool_search_result_${meta.tool.name.lowercase()}",
-                            isPinned = meta.tool.name in pinnedSet,
-                            onLongClick = { onTogglePinTool(meta.tool) },
-                            onClick = { onSelectTool(meta.tool) }
-                        )
-                    }
-                }
-            }
-        } else if (dockMode == DockViewMode.PINNED) {
-            // Focused Pinned Favorites + Recent Strip (zero clutter for speed)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                pinnedTools.forEach { meta ->
-                    CapCutDarkDockItem(
-                        label = meta.label,
-                        icon = meta.icon,
-                        isActive = activeTool == meta.tool,
-                        enabled = meta.isEnabled(hasClips, hasSelectedClip),
-                        tag = "tool_pinned_${meta.tool.name.lowercase()}",
-                        isPinned = true,
-                        onLongClick = { onTogglePinTool(meta.tool) },
-                        onClick = { onSelectTool(meta.tool) }
-                    )
-                }
-                if (recentTools.any { it.tool.name !in pinnedSet }) {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .width(1.dp)
-                            .height(30.dp)
-                            .background(EditorDarkBorder)
-                    )
-                    recentTools.filter { it.tool.name !in pinnedSet }.forEach { meta ->
-                        CapCutDarkDockItem(
-                            label = meta.label,
-                            icon = meta.icon,
-                            isActive = activeTool == meta.tool,
-                            enabled = meta.isEnabled(hasClips, hasSelectedClip),
-                            tag = "tool_recent_${meta.tool.name.lowercase()}",
-                            isPinned = false,
-                            onLongClick = { onTogglePinTool(meta.tool) },
-                            onClick = { onSelectTool(meta.tool) }
-                        )
-                    }
-                }
-                CapCutDarkDockItem(
-                    label = "Customize",
-                    icon = Icons.Filled.Apps,
-                    isActive = false,
-                    enabled = true,
-                    tag = "tool_customize_pins_button",
-                    onClick = { showAllToolsSheet = true }
-                )
-            }
-        } else if (dockMode == DockViewMode.QUICK) {
-            // Clutter-free CapCut/VN Essential Quick Dock: top 8 daily tools with zero visual overload
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CapCutDarkDockItem("Split", Icons.Filled.ContentCut, false, hasClips, "tool_quick_split") {
-                    onSelectTool(EditorTool.SPLIT)
-                }
-                CapCutDarkDockItem("Speed", Icons.Filled.Speed, activeTool == EditorTool.SPEED, hasSelectedClip, "tool_quick_speed") {
-                    onSelectTool(EditorTool.SPEED)
-                }
-                CapCutDarkDockItem("Audio", Icons.Filled.MusicNote, activeTool == EditorTool.AUDIO, true, "tool_quick_audio") {
-                    onSelectTool(EditorTool.AUDIO)
-                }
-                CapCutDarkDockItem("Captions", Icons.Filled.ClosedCaption, activeTool == EditorTool.AUTO_CAPTIONS, hasClips, "tool_quick_captions") {
-                    onSelectTool(EditorTool.AUTO_CAPTIONS)
-                }
-                CapCutDarkDockItem("Filters", Icons.Filled.FilterVintage, activeTool == EditorTool.FILTERS, hasSelectedClip, "tool_quick_filters") {
-                    onSelectTool(EditorTool.FILTERS)
-                }
-                CapCutDarkDockItem("Cutout", Icons.Filled.PersonOff, activeTool == EditorTool.REMOVE_BG, hasSelectedClip, "tool_quick_cutout") {
-                    onSelectTool(EditorTool.REMOVE_BG)
-                }
-                CapCutDarkDockItem("Voiceover", Icons.Filled.RecordVoiceOver, activeTool == EditorTool.RECORD_VOICEOVER, true, "tool_quick_voiceover") {
-                    onSelectTool(EditorTool.RECORD_VOICEOVER)
-                }
-                CapCutDarkDockItem("All Tools", Icons.Filled.Apps, false, true, "tool_quick_all") {
-                    showAllToolsSheet = true
-                }
-            }
-        } else if (!inClipEditSubmenu) {
-            // Subtle beginner guidance strip when no clip is selected, OR 1-tap Context Strip when selected
-            if (!hasClips || !hasSelectedClip) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(EditorDarkCard.copy(alpha = 0.55f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = if (!hasClips) {
-                            "Tip: Tap + Add or the preview to import videos & photos • Long-press any tool to pin"
-                        } else {
-                            "Tip: Tap a clip on timeline to unlock Edit tools • Long-press any tool to pin"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = CyanLaser.copy(alpha = 0.88f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // CapCut / VN intuitive main dock ordering — core tools first, zero features removed
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CapCutDarkDockItem(
@@ -617,24 +228,22 @@ fun ToolsBar(
                     onClick = { onSelectTool(EditorTool.TEXT_OVERLAY) }
                 )
                 CapCutDarkDockItem(
-                    label = "Captions",
-                    icon = Icons.Filled.ClosedCaption,
-                    isActive = activeTool == EditorTool.AUTO_CAPTIONS,
-                    enabled = hasClips,
-                    tag = "tool_main_auto_captions_button",
-                    isPinned = EditorTool.AUTO_CAPTIONS.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.AUTO_CAPTIONS) },
-                    onClick = { onSelectTool(EditorTool.AUTO_CAPTIONS) }
+                    label = "Materials",
+                    icon = Icons.Filled.Collections,
+                    isActive = false,
+                    enabled = true,
+                    tag = "tool_materials_button",
+                    onClick = onOpenMaterials
                 )
                 CapCutDarkDockItem(
-                    label = "Transitions",
-                    icon = Icons.Filled.CompareArrows,
-                    isActive = activeTool == EditorTool.TRANSITIONS,
+                    label = "Overlay",
+                    icon = Icons.Filled.Layers,
+                    isActive = activeTool == EditorTool.PIP_OVERLAY,
                     enabled = hasClips,
-                    tag = "tool_main_transitions_button",
-                    isPinned = EditorTool.TRANSITIONS.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.TRANSITIONS) },
-                    onClick = { onSelectTool(EditorTool.TRANSITIONS) }
+                    tag = "tool_pip_overlay_button",
+                    isPinned = EditorTool.PIP_OVERLAY.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.PIP_OVERLAY) },
+                    onClick = { onSelectTool(EditorTool.PIP_OVERLAY) }
                 )
                 CapCutDarkDockItem(
                     label = "Effects",
@@ -647,24 +256,24 @@ fun ToolsBar(
                     onClick = { onSelectTool(EditorTool.EFFECTS) }
                 )
                 CapCutDarkDockItem(
-                    label = "Next-Gen",
-                    icon = Icons.Filled.AutoAwesome,
-                    isActive = activeTool == EditorTool.DIRECTOR_LAB,
+                    label = "Transitions",
+                    icon = Icons.Filled.CompareArrows,
+                    isActive = activeTool == EditorTool.TRANSITIONS,
                     enabled = hasClips,
-                    tag = "tool_director_lab_main_button",
-                    isPinned = EditorTool.DIRECTOR_LAB.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.DIRECTOR_LAB) },
-                    onClick = { onSelectTool(EditorTool.DIRECTOR_LAB) }
+                    tag = "tool_main_transitions_button",
+                    isPinned = EditorTool.TRANSITIONS.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.TRANSITIONS) },
+                    onClick = { onSelectTool(EditorTool.TRANSITIONS) }
                 )
                 CapCutDarkDockItem(
-                    label = "Overlay",
-                    icon = Icons.Filled.Layers,
-                    isActive = activeTool == EditorTool.PIP_OVERLAY,
+                    label = "Captions",
+                    icon = Icons.Filled.ClosedCaption,
+                    isActive = activeTool == EditorTool.AUTO_CAPTIONS,
                     enabled = hasClips,
-                    tag = "tool_pip_overlay_button",
-                    isPinned = EditorTool.PIP_OVERLAY.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.PIP_OVERLAY) },
-                    onClick = { onSelectTool(EditorTool.PIP_OVERLAY) }
+                    tag = "tool_main_auto_captions_button",
+                    isPinned = EditorTool.AUTO_CAPTIONS.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.AUTO_CAPTIONS) },
+                    onClick = { onSelectTool(EditorTool.AUTO_CAPTIONS) }
                 )
                 CapCutDarkDockItem(
                     label = "Filters",
@@ -697,6 +306,16 @@ fun ToolsBar(
                     onClick = { onSelectTool(EditorTool.STICKERS) }
                 )
                 CapCutDarkDockItem(
+                    label = "Canvas",
+                    icon = Icons.Filled.AspectRatio,
+                    isActive = activeTool == EditorTool.CANVAS,
+                    enabled = hasSelectedClip,
+                    tag = "tool_canvas_button",
+                    isPinned = EditorTool.CANVAS.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.CANVAS) },
+                    onClick = { onSelectTool(EditorTool.CANVAS) }
+                )
+                CapCutDarkDockItem(
                     label = "Enhance",
                     icon = Icons.Filled.AutoAwesome,
                     isActive = activeTool == EditorTool.ENHANCE,
@@ -707,14 +326,24 @@ fun ToolsBar(
                     onClick = { onSelectTool(EditorTool.ENHANCE) }
                 )
                 CapCutDarkDockItem(
-                    label = "Canvas",
-                    icon = Icons.Filled.AspectRatio,
-                    isActive = activeTool == EditorTool.CANVAS,
-                    enabled = hasSelectedClip,
-                    tag = "tool_canvas_button",
-                    isPinned = EditorTool.CANVAS.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.CANVAS) },
-                    onClick = { onSelectTool(EditorTool.CANVAS) }
+                    label = "Voiceover",
+                    icon = Icons.Filled.RecordVoiceOver,
+                    isActive = activeTool == EditorTool.RECORD_VOICEOVER,
+                    enabled = true,
+                    tag = "tool_voiceover_button",
+                    isPinned = EditorTool.RECORD_VOICEOVER.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.RECORD_VOICEOVER) },
+                    onClick = { onSelectTool(EditorTool.RECORD_VOICEOVER) }
+                )
+                CapCutDarkDockItem(
+                    label = "Voice",
+                    icon = Icons.Filled.Mic,
+                    isActive = false,
+                    enabled = true,
+                    tag = "tool_voice_daw_button",
+                    isPinned = EditorTool.VOICE_STUDIO.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.VOICE_STUDIO) },
+                    onClick = { onSelectTool(EditorTool.VOICE_STUDIO) }
                 )
                 CapCutDarkDockItem(
                     label = "AI Studio",
@@ -737,24 +366,14 @@ fun ToolsBar(
                     onClick = { onSelectTool(EditorTool.AI_ASSISTANT) }
                 )
                 CapCutDarkDockItem(
-                    label = "Voiceover",
-                    icon = Icons.Filled.RecordVoiceOver,
-                    isActive = activeTool == EditorTool.RECORD_VOICEOVER,
-                    enabled = true,
-                    tag = "tool_voiceover_button",
-                    isPinned = EditorTool.RECORD_VOICEOVER.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.RECORD_VOICEOVER) },
-                    onClick = { onSelectTool(EditorTool.RECORD_VOICEOVER) }
-                )
-                CapCutDarkDockItem(
-                    label = "Voice",
-                    icon = Icons.Filled.Mic,
-                    isActive = false,
-                    enabled = true,
-                    tag = "tool_voice_daw_button",
-                    isPinned = EditorTool.VOICE_STUDIO.name in pinnedSet,
-                    onLongClick = { onTogglePinTool(EditorTool.VOICE_STUDIO) },
-                    onClick = { onSelectTool(EditorTool.VOICE_STUDIO) }
+                    label = "Next-Gen",
+                    icon = Icons.Filled.AutoAwesome,
+                    isActive = activeTool == EditorTool.DIRECTOR_LAB,
+                    enabled = hasClips,
+                    tag = "tool_director_lab_main_button",
+                    isPinned = EditorTool.DIRECTOR_LAB.name in pinnedSet,
+                    onLongClick = { onTogglePinTool(EditorTool.DIRECTOR_LAB) },
+                    onClick = { onSelectTool(EditorTool.DIRECTOR_LAB) }
                 )
                 CapCutDarkDockItem(
                     label = "Draw",
@@ -796,48 +415,12 @@ fun ToolsBar(
                 )
             }
         } else {
-            // Beginner-to-Pro Clip Edit Sub-Dock: compact category tabs so beginners see Basics first
+            // Single clean CapCut nested Clip Edit line — left back button (<) + ALL clip tools inline (zero extra category boxes!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(EditorDarkBg)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ClipToolCategory.entries.forEach { category ->
-                    val isSelected = selectedClipCategory == category
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) CyanLaser.copy(alpha = 0.16f) else EditorDarkCard)
-                            .border(
-                                0.7.dp,
-                                if (isSelected) CyanLaser.copy(alpha = 0.7f) else EditorDarkBorder,
-                                RoundedCornerShape(12.dp)
-                            )
-                            .clickable { selectedClipCategoryName = category.name }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .testTag("clip_category_${category.name.lowercase()}")
-                    ) {
-                        Text(
-                            text = category.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (isSelected) CyanLaser else EditorTextSecondary
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .height(68.dp)
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -845,180 +428,150 @@ fun ToolsBar(
                         .minimumInteractiveComponentSize()
                         .size(width = 36.dp, height = 46.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(EditorDarkCard)
-                        .border(0.6.dp, EditorDarkBorder, RoundedCornerShape(8.dp))
+                        .background(EditorDarkSurface)
+                        .border(0.8.dp, EditorDarkBorder, RoundedCornerShape(8.dp))
                         .clickable { inClipEditSubmenu = false }
                         .testTag("tool_edit_submenu_back"),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "Back to main tools",
+                        contentDescription = "Back",
                         tint = EditorTextPrimary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val showBasics = selectedClipCategory == ClipToolCategory.BASICS || selectedClipCategory == ClipToolCategory.ALL
-                    val showVisualAi = selectedClipCategory == ClipToolCategory.VISUAL_AI || selectedClipCategory == ClipToolCategory.ALL
-                    val showSound = selectedClipCategory == ClipToolCategory.SOUND || selectedClipCategory == ClipToolCategory.ALL
-                    val showProVfx = selectedClipCategory == ClipToolCategory.PRO_VFX || selectedClipCategory == ClipToolCategory.ALL
-
-                    if (showBasics) {
-                        CapCutDarkDockItem("Split", Icons.Filled.ContentCut, false, hasClips, "tool_split_button", EditorTool.SPLIT.name in pinnedSet, { onTogglePinTool(EditorTool.SPLIT) }) {
-                            onSelectTool(EditorTool.SPLIT)
-                        }
-                        CapCutDarkDockItem("Trim", Icons.Filled.Tune, activeTool == EditorTool.TRIM, hasSelectedClip, "tool_trim_button", EditorTool.TRIM.name in pinnedSet, { onTogglePinTool(EditorTool.TRIM) }) {
-                            onSelectTool(EditorTool.TRIM)
-                        }
-                        CapCutDarkDockItem("Speed", Icons.Filled.Speed, activeTool == EditorTool.SPEED, hasSelectedClip, "tool_speed_button", EditorTool.SPEED.name in pinnedSet, { onTogglePinTool(EditorTool.SPEED) }) {
-                            onSelectTool(EditorTool.SPEED)
-                        }
-                        CapCutDarkDockItem("Volume", Icons.Filled.VolumeUp, activeTool == EditorTool.AUDIO_KEYFRAMES, hasSelectedClip, "tool_volume_keyframes_button", EditorTool.AUDIO_KEYFRAMES.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_KEYFRAMES) }) {
-                            onSelectTool(EditorTool.AUDIO_KEYFRAMES)
-                        }
-                        CapCutDarkDockItem("Transform", Icons.Filled.Crop, activeTool == EditorTool.CROP, hasSelectedClip, "tool_crop_button", EditorTool.CROP.name in pinnedSet, { onTogglePinTool(EditorTool.CROP) }) {
-                            onSelectTool(EditorTool.CROP)
-                        }
-                        CapCutDarkDockItem("Transition", Icons.Filled.CompareArrows, activeTool == EditorTool.TRANSITIONS, hasClips, "tool_transitions_button", EditorTool.TRANSITIONS.name in pinnedSet, { onTogglePinTool(EditorTool.TRANSITIONS) }) {
-                            onSelectTool(EditorTool.TRANSITIONS)
-                        }
-                        CapCutDarkDockItem("Duplicate", Icons.Filled.Layers, false, hasSelectedClip, "tool_duplicate_clip_button") {
-                            onDuplicateClip()
-                        }
-                        CapCutDarkDockItem("Reverse", Icons.Filled.Replay, isSelectedClipReversed, hasSelectedClip, "tool_reverse_clip_button") {
-                            onToggleReverseClip()
-                        }
-                        CapCutDarkDockItem("Freeze", Icons.Filled.AcUnit, false, hasClips, "tool_freeze_button", EditorTool.FREEZE.name in pinnedSet, { onTogglePinTool(EditorTool.FREEZE) }) {
-                            onSelectTool(EditorTool.FREEZE)
-                        }
-                        CapCutDarkDockItem("Replace", Icons.Filled.SwapHoriz, false, hasSelectedClip, "tool_replace_clip_button") {
-                            onReplaceClip()
-                        }
-                        CapCutDarkDockItem("Copy", Icons.Filled.ContentCopy, false, hasSelectedClip, "tool_copy_clip_button") {
-                            onCopyClip()
-                        }
-                        if (hasCopiedClip) {
-                            CapCutDarkDockItem("Paste", Icons.Filled.ContentPaste, true, true, "tool_paste_clip_button") {
-                                onPasteClip()
-                            }
+                    CapCutDarkDockItem("Split", Icons.Filled.ContentCut, false, hasClips, "tool_split_button", EditorTool.SPLIT.name in pinnedSet, { onTogglePinTool(EditorTool.SPLIT) }) {
+                        onSelectTool(EditorTool.SPLIT)
+                    }
+                    CapCutDarkDockItem("Speed", Icons.Filled.Speed, activeTool == EditorTool.SPEED, hasSelectedClip, "tool_speed_button", EditorTool.SPEED.name in pinnedSet, { onTogglePinTool(EditorTool.SPEED) }) {
+                        onSelectTool(EditorTool.SPEED)
+                    }
+                    CapCutDarkDockItem("Volume", Icons.Filled.VolumeUp, activeTool == EditorTool.AUDIO_KEYFRAMES, hasSelectedClip, "tool_volume_keyframes_button", EditorTool.AUDIO_KEYFRAMES.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_KEYFRAMES) }) {
+                        onSelectTool(EditorTool.AUDIO_KEYFRAMES)
+                    }
+                    CapCutDarkDockItem("Animation", Icons.Filled.Animation, activeTool == EditorTool.ANIMATION, hasSelectedClip, "tool_animation_button", EditorTool.ANIMATION.name in pinnedSet, { onTogglePinTool(EditorTool.ANIMATION) }) {
+                        onSelectTool(EditorTool.ANIMATION)
+                    }
+                    CapCutDarkDockItem("Trim", Icons.Filled.Tune, activeTool == EditorTool.TRIM, hasSelectedClip, "tool_trim_button", EditorTool.TRIM.name in pinnedSet, { onTogglePinTool(EditorTool.TRIM) }) {
+                        onSelectTool(EditorTool.TRIM)
+                    }
+                    CapCutDarkDockItem("Transform", Icons.Filled.Crop, activeTool == EditorTool.CROP, hasSelectedClip, "tool_crop_button", EditorTool.CROP.name in pinnedSet, { onTogglePinTool(EditorTool.CROP) }) {
+                        onSelectTool(EditorTool.CROP)
+                    }
+                    CapCutDarkDockItem("Remove BG", Icons.Filled.PersonOff, activeTool == EditorTool.REMOVE_BG, hasSelectedClip, "tool_remove_bg_button", EditorTool.REMOVE_BG.name in pinnedSet, { onTogglePinTool(EditorTool.REMOVE_BG) }) {
+                        onSelectTool(EditorTool.REMOVE_BG)
+                    }
+                    CapCutDarkDockItem("Chroma Key", Icons.Filled.Colorize, activeTool == EditorTool.CHROMA_KEY, hasSelectedClip, "tool_chroma_key_button", EditorTool.CHROMA_KEY.name in pinnedSet, { onTogglePinTool(EditorTool.CHROMA_KEY) }) {
+                        onSelectTool(EditorTool.CHROMA_KEY)
+                    }
+                    CapCutDarkDockItem("Delete", Icons.Filled.DeleteOutline, false, hasSelectedClip, "tool_delete_clip_button", isDestructive = true) {
+                        onDeleteClip()
+                    }
+                    CapCutDarkDockItem("Duplicate", Icons.Filled.Layers, false, hasSelectedClip, "tool_duplicate_clip_button") {
+                        onDuplicateClip()
+                    }
+                    CapCutDarkDockItem("Reverse", Icons.Filled.Replay, isSelectedClipReversed, hasSelectedClip, "tool_reverse_clip_button") {
+                        onToggleReverseClip()
+                    }
+                    CapCutDarkDockItem("Freeze", Icons.Filled.AcUnit, false, hasClips, "tool_freeze_button", EditorTool.FREEZE.name in pinnedSet, { onTogglePinTool(EditorTool.FREEZE) }) {
+                        onSelectTool(EditorTool.FREEZE)
+                    }
+                    CapCutDarkDockItem("Replace", Icons.Filled.SwapHoriz, false, hasSelectedClip, "tool_replace_clip_button") {
+                        onReplaceClip()
+                    }
+                    CapCutDarkDockItem("Copy", Icons.Filled.ContentCopy, false, hasSelectedClip, "tool_copy_clip_button") {
+                        onCopyClip()
+                    }
+                    if (hasCopiedClip) {
+                        CapCutDarkDockItem("Paste", Icons.Filled.ContentPaste, true, true, "tool_paste_clip_button") {
+                            onPasteClip()
                         }
                     }
-
-                    if (showVisualAi) {
-                        CapCutDarkDockItem("Remove BG", Icons.Filled.PersonOff, activeTool == EditorTool.REMOVE_BG, hasSelectedClip, "tool_remove_bg_button", EditorTool.REMOVE_BG.name in pinnedSet, { onTogglePinTool(EditorTool.REMOVE_BG) }) {
-                            onSelectTool(EditorTool.REMOVE_BG)
-                        }
-                        CapCutDarkDockItem("Chroma Key", Icons.Filled.Colorize, activeTool == EditorTool.CHROMA_KEY, hasSelectedClip, "tool_chroma_key_button", EditorTool.CHROMA_KEY.name in pinnedSet, { onTogglePinTool(EditorTool.CHROMA_KEY) }) {
-                            onSelectTool(EditorTool.CHROMA_KEY)
-                        }
-                        CapCutDarkDockItem("Animation", Icons.Filled.Animation, activeTool == EditorTool.ANIMATION, hasSelectedClip, "tool_animation_button", EditorTool.ANIMATION.name in pinnedSet, { onTogglePinTool(EditorTool.ANIMATION) }) {
-                            onSelectTool(EditorTool.ANIMATION)
-                        }
-                        CapCutDarkDockItem("Style", Icons.Filled.Style, activeTool == EditorTool.STYLE, hasSelectedClip, "tool_style_button", EditorTool.STYLE.name in pinnedSet, { onTogglePinTool(EditorTool.STYLE) }) {
-                            onSelectTool(EditorTool.STYLE)
-                        }
-                        CapCutDarkDockItem("Mask", Icons.Filled.Vignette, activeTool == EditorTool.MASK, hasSelectedClip, "tool_mask_button", EditorTool.MASK.name in pinnedSet, { onTogglePinTool(EditorTool.MASK) }) {
-                            onSelectTool(EditorTool.MASK)
-                        }
-                        CapCutDarkDockItem("Opacity", Icons.Filled.Opacity, activeTool == EditorTool.OPACITY, hasSelectedClip, "tool_opacity_button", EditorTool.OPACITY.name in pinnedSet, { onTogglePinTool(EditorTool.OPACITY) }) {
-                            onSelectTool(EditorTool.OPACITY)
-                        }
-                        CapCutDarkDockItem("Retouch", Icons.Filled.FaceRetouchingNatural, activeTool == EditorTool.RETOUCH, hasSelectedClip, "tool_retouch_button", EditorTool.RETOUCH.name in pinnedSet, { onTogglePinTool(EditorTool.RETOUCH) }) {
-                            onSelectTool(EditorTool.RETOUCH)
-                        }
-                        CapCutDarkDockItem("Relight", Icons.Filled.WbSunny, activeTool == EditorTool.RELIGHT, hasSelectedClip, "tool_relight_button", EditorTool.RELIGHT.name in pinnedSet, { onTogglePinTool(EditorTool.RELIGHT) }) {
-                            onSelectTool(EditorTool.RELIGHT)
-                        }
-                        CapCutDarkDockItem("Stabilize", Icons.Filled.VideoStable, activeTool == EditorTool.STABILIZE, hasSelectedClip, "tool_stabilize_button", EditorTool.STABILIZE.name in pinnedSet, { onTogglePinTool(EditorTool.STABILIZE) }) {
-                            onSelectTool(EditorTool.STABILIZE)
-                        }
-                        CapCutDarkDockItem("Auto Reframe", Icons.Filled.CropFree, activeTool == EditorTool.AUTO_REFRAME, hasSelectedClip, "tool_auto_reframe_button", EditorTool.AUTO_REFRAME.name in pinnedSet, { onTogglePinTool(EditorTool.AUTO_REFRAME) }) {
-                            onSelectTool(EditorTool.AUTO_REFRAME)
-                        }
-                        CapCutDarkDockItem("Face Beauty", Icons.Filled.FaceRetouchingNatural, activeTool == EditorTool.FACE_BEAUTY, hasSelectedClip, "tool_face_beauty_button", EditorTool.FACE_BEAUTY.name in pinnedSet, { onTogglePinTool(EditorTool.FACE_BEAUTY) }) {
-                            onSelectTool(EditorTool.FACE_BEAUTY)
-                        }
-                        CapCutDarkDockItem("Collage", Icons.Filled.Layers, activeTool == EditorTool.COLLAGE_GRID, hasSelectedClip, "tool_collage_grid_button", EditorTool.COLLAGE_GRID.name in pinnedSet, { onTogglePinTool(EditorTool.COLLAGE_GRID) }) {
-                            onSelectTool(EditorTool.COLLAGE_GRID)
-                        }
+                    CapCutDarkDockItem("Extract", Icons.Filled.LibraryMusic, false, hasSelectedClip, "tool_extract_audio_button") {
+                        onExtractAudio()
                     }
-
-                    if (showSound) {
-                        if (!showBasics) {
-                            CapCutDarkDockItem("Volume", Icons.Filled.VolumeUp, activeTool == EditorTool.AUDIO_KEYFRAMES, hasSelectedClip, "tool_volume_keyframes_button", EditorTool.AUDIO_KEYFRAMES.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_KEYFRAMES) }) {
-                                onSelectTool(EditorTool.AUDIO_KEYFRAMES)
-                            }
-                        }
-                        CapCutDarkDockItem("Extract", Icons.Filled.LibraryMusic, false, hasSelectedClip, "tool_extract_audio_button") {
-                            onExtractAudio()
-                        }
-                        CapCutDarkDockItem("Voice FX", Icons.Filled.RecordVoiceOver, activeTool == EditorTool.VOICE_FX, hasSelectedClip, "tool_voice_fx_button", EditorTool.VOICE_FX.name in pinnedSet, { onTogglePinTool(EditorTool.VOICE_FX) }) {
-                            onSelectTool(EditorTool.VOICE_FX)
-                        }
-                        CapCutDarkDockItem("Noise", Icons.Filled.NoiseAware, activeTool == EditorTool.NOISE_REDUCE, hasSelectedClip, "tool_noise_reduce_button", EditorTool.NOISE_REDUCE.name in pinnedSet, { onTogglePinTool(EditorTool.NOISE_REDUCE) }) {
-                            onSelectTool(EditorTool.NOISE_REDUCE)
-                        }
-                        CapCutDarkDockItem("Isolate", Icons.Filled.GraphicEq, activeTool == EditorTool.AUDIO_ISOLATION, hasSelectedClip, "tool_audio_isolation_button", EditorTool.AUDIO_ISOLATION.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_ISOLATION) }) {
-                            onSelectTool(EditorTool.AUDIO_ISOLATION)
-                        }
-                        CapCutDarkDockItem("10-Band EQ", Icons.Filled.Tune, activeTool == EditorTool.TEN_BAND_EQ, hasSelectedClip, "tool_ten_band_eq_button", EditorTool.TEN_BAND_EQ.name in pinnedSet, { onTogglePinTool(EditorTool.TEN_BAND_EQ) }) {
-                            onSelectTool(EditorTool.TEN_BAND_EQ)
-                        }
-                        CapCutDarkDockItem("Visualizer", Icons.Filled.GraphicEq, activeTool == EditorTool.AUDIO_VISUALIZER, hasSelectedClip, "tool_audio_visualizer_button", EditorTool.AUDIO_VISUALIZER.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_VISUALIZER) }) {
-                            onSelectTool(EditorTool.AUDIO_VISUALIZER)
-                        }
+                    CapCutDarkDockItem("Transition", Icons.Filled.CompareArrows, activeTool == EditorTool.TRANSITIONS, hasClips, "tool_transitions_button", EditorTool.TRANSITIONS.name in pinnedSet, { onTogglePinTool(EditorTool.TRANSITIONS) }) {
+                        onSelectTool(EditorTool.TRANSITIONS)
                     }
-
-                    if (showProVfx) {
-                        CapCutDarkDockItem("Keyframes", Icons.Filled.Diamond, activeTool == EditorTool.KEYFRAMES, hasSelectedClip, "tool_motion_keyframes_button", EditorTool.KEYFRAMES.name in pinnedSet, { onTogglePinTool(EditorTool.KEYFRAMES) }) {
-                            onSelectTool(EditorTool.KEYFRAMES)
-                        }
-                        CapCutDarkDockItem("Graph Curve", Icons.Filled.Speed, activeTool == EditorTool.GRAPH_EDITOR, hasSelectedClip, "tool_graph_editor_button", EditorTool.GRAPH_EDITOR.name in pinnedSet, { onTogglePinTool(EditorTool.GRAPH_EDITOR) }) {
-                            onSelectTool(EditorTool.GRAPH_EDITOR)
-                        }
-                        CapCutDarkDockItem("3D Particles", Icons.Filled.AutoAwesome, activeTool == EditorTool.PARTICLE_VFX, hasSelectedClip, "tool_particle_vfx_button", EditorTool.PARTICLE_VFX.name in pinnedSet, { onTogglePinTool(EditorTool.PARTICLE_VFX) }) {
-                            onSelectTool(EditorTool.PARTICLE_VFX)
-                        }
-                        CapCutDarkDockItem("Next-Gen", Icons.Filled.AutoAwesome, activeTool == EditorTool.DIRECTOR_LAB, hasClips, "tool_director_lab_button", EditorTool.DIRECTOR_LAB.name in pinnedSet, { onTogglePinTool(EditorTool.DIRECTOR_LAB) }) {
-                            onSelectTool(EditorTool.DIRECTOR_LAB)
-                        }
-                        CapCutDarkDockItem("3D Studio", Icons.Filled.ViewInAr, activeTool == EditorTool.TRANSFORM_3D, hasClips, "tool_3d_studio_button", EditorTool.TRANSFORM_3D.name in pinnedSet, { onTogglePinTool(EditorTool.TRANSFORM_3D) }) {
-                            onSelectTool(EditorTool.TRANSFORM_3D)
-                        }
-                        CapCutDarkDockItem("Motion Blur", Icons.Filled.BlurOn, activeTool == EditorTool.MOTION_BLUR, hasSelectedClip, "tool_motion_blur_button", EditorTool.MOTION_BLUR.name in pinnedSet, { onTogglePinTool(EditorTool.MOTION_BLUR) }) {
-                            onSelectTool(EditorTool.MOTION_BLUR)
-                        }
-                        CapCutDarkDockItem("Obj Track", Icons.Filled.GpsFixed, activeTool == EditorTool.OBJECT_TRACK, hasSelectedClip, "tool_object_track_button", EditorTool.OBJECT_TRACK.name in pinnedSet, { onTogglePinTool(EditorTool.OBJECT_TRACK) }) {
-                            onSelectTool(EditorTool.OBJECT_TRACK)
-                        }
-                        CapCutDarkDockItem("Cam Track", Icons.Filled.CenterFocusStrong, activeTool == EditorTool.CAMERA_TRACKING, hasSelectedClip, "tool_camera_tracking_button", EditorTool.CAMERA_TRACKING.name in pinnedSet, { onTogglePinTool(EditorTool.CAMERA_TRACKING) }) {
-                            onSelectTool(EditorTool.CAMERA_TRACKING)
-                        }
-                        CapCutDarkDockItem("Compound", Icons.Filled.FolderCopy, activeTool == EditorTool.COMPOUND_CLIP, hasClips, "tool_compound_clip_button", EditorTool.COMPOUND_CLIP.name in pinnedSet, { onTogglePinTool(EditorTool.COMPOUND_CLIP) }) {
-                            onSelectTool(EditorTool.COMPOUND_CLIP)
-                        }
+                    CapCutDarkDockItem("Style", Icons.Filled.Style, activeTool == EditorTool.STYLE, hasSelectedClip, "tool_style_button", EditorTool.STYLE.name in pinnedSet, { onTogglePinTool(EditorTool.STYLE) }) {
+                        onSelectTool(EditorTool.STYLE)
                     }
-
-                    if (showBasics) {
-                        CapCutDarkDockItem(
-                            label = "Delete",
-                            icon = Icons.Filled.DeleteOutline,
-                            isActive = false,
-                            enabled = hasSelectedClip,
-                            tag = "tool_delete_clip_button",
-                            isDestructive = true,
-                            onClick = onDeleteClip
-                        )
+                    CapCutDarkDockItem("Mask", Icons.Filled.Vignette, activeTool == EditorTool.MASK, hasSelectedClip, "tool_mask_button", EditorTool.MASK.name in pinnedSet, { onTogglePinTool(EditorTool.MASK) }) {
+                        onSelectTool(EditorTool.MASK)
+                    }
+                    CapCutDarkDockItem("Opacity", Icons.Filled.Opacity, activeTool == EditorTool.OPACITY, hasSelectedClip, "tool_opacity_button", EditorTool.OPACITY.name in pinnedSet, { onTogglePinTool(EditorTool.OPACITY) }) {
+                        onSelectTool(EditorTool.OPACITY)
+                    }
+                    CapCutDarkDockItem("Retouch", Icons.Filled.FaceRetouchingNatural, activeTool == EditorTool.RETOUCH, hasSelectedClip, "tool_retouch_button", EditorTool.RETOUCH.name in pinnedSet, { onTogglePinTool(EditorTool.RETOUCH) }) {
+                        onSelectTool(EditorTool.RETOUCH)
+                    }
+                    CapCutDarkDockItem("Relight", Icons.Filled.WbSunny, activeTool == EditorTool.RELIGHT, hasSelectedClip, "tool_relight_button", EditorTool.RELIGHT.name in pinnedSet, { onTogglePinTool(EditorTool.RELIGHT) }) {
+                        onSelectTool(EditorTool.RELIGHT)
+                    }
+                    CapCutDarkDockItem("Stabilize", Icons.Filled.VideoStable, activeTool == EditorTool.STABILIZE, hasSelectedClip, "tool_stabilize_button", EditorTool.STABILIZE.name in pinnedSet, { onTogglePinTool(EditorTool.STABILIZE) }) {
+                        onSelectTool(EditorTool.STABILIZE)
+                    }
+                    CapCutDarkDockItem("Reframe", Icons.Filled.CropFree, activeTool == EditorTool.AUTO_REFRAME, hasSelectedClip, "tool_auto_reframe_button", EditorTool.AUTO_REFRAME.name in pinnedSet, { onTogglePinTool(EditorTool.AUTO_REFRAME) }) {
+                        onSelectTool(EditorTool.AUTO_REFRAME)
+                    }
+                    CapCutDarkDockItem("Beauty", Icons.Filled.FaceRetouchingNatural, activeTool == EditorTool.FACE_BEAUTY, hasSelectedClip, "tool_face_beauty_button", EditorTool.FACE_BEAUTY.name in pinnedSet, { onTogglePinTool(EditorTool.FACE_BEAUTY) }) {
+                        onSelectTool(EditorTool.FACE_BEAUTY)
+                    }
+                    CapCutDarkDockItem("Collage", Icons.Filled.Layers, activeTool == EditorTool.COLLAGE_GRID, hasSelectedClip, "tool_collage_grid_button", EditorTool.COLLAGE_GRID.name in pinnedSet, { onTogglePinTool(EditorTool.COLLAGE_GRID) }) {
+                        onSelectTool(EditorTool.COLLAGE_GRID)
+                    }
+                    CapCutDarkDockItem("Voice FX", Icons.Filled.RecordVoiceOver, activeTool == EditorTool.VOICE_FX, hasSelectedClip, "tool_voice_fx_button", EditorTool.VOICE_FX.name in pinnedSet, { onTogglePinTool(EditorTool.VOICE_FX) }) {
+                        onSelectTool(EditorTool.VOICE_FX)
+                    }
+                    CapCutDarkDockItem("Noise", Icons.Filled.NoiseAware, activeTool == EditorTool.NOISE_REDUCE, hasSelectedClip, "tool_noise_reduce_button", EditorTool.NOISE_REDUCE.name in pinnedSet, { onTogglePinTool(EditorTool.NOISE_REDUCE) }) {
+                        onSelectTool(EditorTool.NOISE_REDUCE)
+                    }
+                    CapCutDarkDockItem("Isolate", Icons.Filled.GraphicEq, activeTool == EditorTool.AUDIO_ISOLATION, hasSelectedClip, "tool_audio_isolation_button", EditorTool.AUDIO_ISOLATION.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_ISOLATION) }) {
+                        onSelectTool(EditorTool.AUDIO_ISOLATION)
+                    }
+                    CapCutDarkDockItem("10-Band EQ", Icons.Filled.Tune, activeTool == EditorTool.TEN_BAND_EQ, hasSelectedClip, "tool_ten_band_eq_button", EditorTool.TEN_BAND_EQ.name in pinnedSet, { onTogglePinTool(EditorTool.TEN_BAND_EQ) }) {
+                        onSelectTool(EditorTool.TEN_BAND_EQ)
+                    }
+                    CapCutDarkDockItem("Visualizer", Icons.Filled.GraphicEq, activeTool == EditorTool.AUDIO_VISUALIZER, hasSelectedClip, "tool_audio_visualizer_button", EditorTool.AUDIO_VISUALIZER.name in pinnedSet, { onTogglePinTool(EditorTool.AUDIO_VISUALIZER) }) {
+                        onSelectTool(EditorTool.AUDIO_VISUALIZER)
+                    }
+                    CapCutDarkDockItem("Keyframes", Icons.Filled.Diamond, activeTool == EditorTool.KEYFRAMES, hasSelectedClip, "tool_motion_keyframes_button", EditorTool.KEYFRAMES.name in pinnedSet, { onTogglePinTool(EditorTool.KEYFRAMES) }) {
+                        onSelectTool(EditorTool.KEYFRAMES)
+                    }
+                    CapCutDarkDockItem("Graph", Icons.Filled.Speed, activeTool == EditorTool.GRAPH_EDITOR, hasSelectedClip, "tool_graph_editor_button", EditorTool.GRAPH_EDITOR.name in pinnedSet, { onTogglePinTool(EditorTool.GRAPH_EDITOR) }) {
+                        onSelectTool(EditorTool.GRAPH_EDITOR)
+                    }
+                    CapCutDarkDockItem("Particles", Icons.Filled.AutoAwesome, activeTool == EditorTool.PARTICLE_VFX, hasSelectedClip, "tool_particle_vfx_button", EditorTool.PARTICLE_VFX.name in pinnedSet, { onTogglePinTool(EditorTool.PARTICLE_VFX) }) {
+                        onSelectTool(EditorTool.PARTICLE_VFX)
+                    }
+                    CapCutDarkDockItem("Next-Gen", Icons.Filled.AutoAwesome, activeTool == EditorTool.DIRECTOR_LAB, hasClips, "tool_director_lab_button", EditorTool.DIRECTOR_LAB.name in pinnedSet, { onTogglePinTool(EditorTool.DIRECTOR_LAB) }) {
+                        onSelectTool(EditorTool.DIRECTOR_LAB)
+                    }
+                    CapCutDarkDockItem("3D Studio", Icons.Filled.ViewInAr, activeTool == EditorTool.TRANSFORM_3D, hasClips, "tool_3d_studio_button", EditorTool.TRANSFORM_3D.name in pinnedSet, { onTogglePinTool(EditorTool.TRANSFORM_3D) }) {
+                        onSelectTool(EditorTool.TRANSFORM_3D)
+                    }
+                    CapCutDarkDockItem("Motion Blur", Icons.Filled.BlurOn, activeTool == EditorTool.MOTION_BLUR, hasSelectedClip, "tool_motion_blur_button", EditorTool.MOTION_BLUR.name in pinnedSet, { onTogglePinTool(EditorTool.MOTION_BLUR) }) {
+                        onSelectTool(EditorTool.MOTION_BLUR)
+                    }
+                    CapCutDarkDockItem("Obj Track", Icons.Filled.GpsFixed, activeTool == EditorTool.OBJECT_TRACK, hasSelectedClip, "tool_object_track_button", EditorTool.OBJECT_TRACK.name in pinnedSet, { onTogglePinTool(EditorTool.OBJECT_TRACK) }) {
+                        onSelectTool(EditorTool.OBJECT_TRACK)
+                    }
+                    CapCutDarkDockItem("Cam Track", Icons.Filled.CenterFocusStrong, activeTool == EditorTool.CAMERA_TRACKING, hasSelectedClip, "tool_camera_tracking_button", EditorTool.CAMERA_TRACKING.name in pinnedSet, { onTogglePinTool(EditorTool.CAMERA_TRACKING) }) {
+                        onSelectTool(EditorTool.CAMERA_TRACKING)
+                    }
+                    CapCutDarkDockItem("Compound", Icons.Filled.FolderCopy, activeTool == EditorTool.COMPOUND_CLIP, hasClips, "tool_compound_clip_button", EditorTool.COMPOUND_CLIP.name in pinnedSet, { onTogglePinTool(EditorTool.COMPOUND_CLIP) }) {
+                        onSelectTool(EditorTool.COMPOUND_CLIP)
                     }
                 }
             }

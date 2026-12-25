@@ -1,23 +1,23 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val CreateEditDarkColorScheme = darkColorScheme(
+private val CreateEditLightColorScheme = lightColorScheme(
     primary = ElectricBlue,
-    onPrimary = Color(0xFFF4F6FA),
-    primaryContainer = Color(0xFF182942),
-    onPrimaryContainer = Color(0xFFD0E2FC),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD9F7FA),
+    onPrimaryContainer = Color(0xFF004F59),
     secondary = CyanLaser,
     onSecondary = OnAccentInk,
-    secondaryContainer = Color(0xFF142D34),
+    secondaryContainer = Color(0xFFE0F7FA),
     onSecondaryContainer = CyanAccentText,
     tertiary = VioletEffect,
-    onTertiary = Color(0xFFF4F6FA),
-    tertiaryContainer = Color(0xFF251F3D),
-    onTertiaryContainer = Color(0xFFDFD7FA),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFEDE9FE),
+    onTertiaryContainer = Color(0xFF4C1D95),
     background = StudioObsidian,
     onBackground = TextPrimary,
     surface = StudioSurface,
@@ -28,11 +28,11 @@ private val CreateEditDarkColorScheme = darkColorScheme(
     surfaceContainerLow = StudioSurface,
     surfaceContainer = StudioElevated,
     surfaceContainerHigh = StudioCard,
-    surfaceContainerHighest = Color(0xFF2B303D),
+    surfaceContainerHighest = Color(0xFFDDE1E7),
     outline = StudioBorder,
-    outlineVariant = Color(0xFF20242E),
+    outlineVariant = Color(0xFFE8EBEF),
     error = RoseTrim,
-    onError = Color(0xFFF8F9FB)
+    onError = Color(0xFFFFFFFF)
 )
 
 @Composable
@@ -40,7 +40,7 @@ fun RaistarTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = CreateEditDarkColorScheme,
+        colorScheme = CreateEditLightColorScheme,
         typography = RaistarTypography,
         content = content
     )

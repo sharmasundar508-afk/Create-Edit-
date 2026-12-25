@@ -452,7 +452,7 @@ fun TransitionInspectorPanelContent(
             }
         }
 
-        // Live Search bar across all 231 GPU Transitions
+        // Live Search bar across all 1,056+ Pro GPU Transitions
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },

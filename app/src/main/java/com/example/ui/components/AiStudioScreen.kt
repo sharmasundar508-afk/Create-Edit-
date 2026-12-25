@@ -143,6 +143,7 @@ enum class AiStudioTab(val label: String, val icon: ImageVector) {
 @Composable
 fun AiStudioScreen(
     selectedClipUriString: String? = null,
+    initialTab: AiStudioTab = AiStudioTab.VOICE_TTS,
     onGrabTimelineFrame: suspend () -> Bitmap? = { null },
     onInsertAudioToTimeline: (AiStudioAsset) -> Unit,
     onInsertImageToTimeline: (AiStudioAsset, Boolean) -> Unit, // asPip
@@ -153,7 +154,7 @@ fun AiStudioScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var activeTab by remember { mutableStateOf(AiStudioTab.VOICE_TTS) }
+    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
     var savedAssets by remember { mutableStateOf<List<AiStudioAsset>>(emptyList()) }
     var isBusy by remember { mutableStateOf(false) }
     var progressText by remember { mutableStateOf("") }
@@ -213,7 +214,7 @@ fun AiStudioScreen(
         mutableStateOf("[cinematic] Welcome to Create Edit Studio. [pause 0.5s] [excited] Let's turn your raw footage into cinema! [breath]")
     }
     var ttsPersona by remember { mutableStateOf(TtsVoicePersona.STUDIO_HOST) }
-    var ttsLanguage by remember { mutableStateOf(TtsLanguageOption.ENGLISH_US) }
+    var ttsLanguage by remember { mutableStateOf(TtsLanguageOption.AUTO_DETECT) }
     var ttsEmotion by remember { mutableStateOf(TtsEmotion.CINEMATIC) }
     var ttsStability by remember { mutableFloatStateOf(0.65f) }
     var ttsStyle by remember { mutableFloatStateOf(0.60f) }
@@ -685,7 +686,7 @@ fun AiStudioScreen(
                     }
 
                     latestImageAsset?.let { latest ->
-                        val bmp = remember(latest.filePath) { BitmapFactory.decodeFile(latest.filePath) }
+                        val bmp = rememberAsyncScaledBitmap(latest.filePath, maxDimPx = 1080)
                         if (bmp != null) {
                             Column(
                                 modifier = Modifier
@@ -1169,7 +1170,7 @@ private fun AiAssetHistoryRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (asset.kind == AiAssetKind.IMAGE) {
-            val thumb = remember(asset.filePath) { BitmapFactory.decodeFile(asset.filePath) }
+            val thumb = rememberAsyncScaledBitmap(asset.filePath, maxDimPx = 192)
             if (thumb != null) {
                 Image(
                     bitmap = thumb.asImageBitmap(),
@@ -1269,3 +1270,25 @@ private fun studioTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary
 )
+
+@Composable
+private fun rememberAsyncScaledBitmap(filePath: String, maxDimPx: Int): android.graphics.Bitmap? {
+    val state = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, key1 = filePath, key2 = maxDimPx) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(filePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                var sample = 1
+                while (bounds.outWidth / sample > maxDimPx || bounds.outHeight / sample > maxDimPx) sample *= 2
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeFile(filePath, opts)
+            }.getOrNull()
+        }
+    }
+    return state.value
+}
+

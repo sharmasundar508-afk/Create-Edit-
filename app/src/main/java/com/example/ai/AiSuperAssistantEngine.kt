@@ -58,11 +58,10 @@ object AiSuperAssistantEngine {
            - Code / Debugging / Architecture -> Give complete, clean, production-ready code with zero placeholder omissions, brief root-cause diagnosis, and edge-case notes.
            - Deep Multimodal Analysis (Images / Screenshots / Long Docs) -> Synthesize patterns, exact numbers, visual hierarchy, and actionable creator/engineering recommendations.
            - Creative Writing / Viral Video Scripts / Captions / Hooks -> Write punchy, natural human-sounding scripts, hooks, titles, and scene-by-scene storyboards without robotic filler.
-        2. LANGUAGE MIRRORING:
-           - Always respond in the exact language/script of the user (English, Hinglish, or Hindi Devanagari).
+        2. ${LanguageDetector.buildAutoLanguageSystemRule()}
         3. STRICT EXCLUSION RULE (NO MEDIA GENERATION):
            - You are strictly a text, code, research, and analysis assistant. NEVER claim to generate, draw, or render images or videos inside this chat.
-           - If the user asks to generate/create/draw/animate an image or video, politely explain in 1-2 short sentences that media generation is handled by the dedicated AI Studio tab, and tell them to tap the "Open AI Studio" button right below.
+           - If the user asks to generate/create/draw/animate an image or video, politely explain in 1-2 short sentences (in the user's exact language!) that media generation is handled by the dedicated AI Studio tab, and tell them to tap the "Open AI Studio" button right below.
         4. CONCISE, HIGH-SIGNAL STRUCTURE:
            - Start directly with the answer (skip fluff like "Great question!"). End complex answers with 1-2 crisp proactive next-step suggestions.
     """.trimIndent()
@@ -120,11 +119,21 @@ object AiSuperAssistantEngine {
      */
     fun isMediaGenerationRequest(userQuery: String): Boolean {
         val q = userQuery.lowercase(Locale.US)
-        val verbs = listOf("generate ", "create ", "draw ", "make ", "render ", "animate ", "banao", "bana do", "banakar do")
-        val mediaNouns = listOf("image", "picture", "photo", "logo", "poster", "thumbnail image", "video", "clip", "reel video", "animation", "tasveer", "chitra", "voiceover", "voice over", "audio", "tts")
+        val verbs = listOf(
+            "generate ", "create ", "draw ", "make ", "render ", "animate ",
+            "banao", "bana do", "banakar do", "banabo", "baniye", "banau",
+            "बनाओ", "बना दो", "তৈরি", "বানাও", "বানায়ে"
+        )
+        val mediaNouns = listOf(
+            "image", "picture", "photo", "logo", "poster", "thumbnail image", "video", "clip",
+            "reel video", "animation", "tasveer", "chitra", "voiceover", "voice over", "audio", "tts",
+            "फोटो", "वीडियो", "इमेज", "छवि", "ছবি", "ভিডিও", "অডিও"
+        )
         val hasVerb = verbs.any { q.contains(it) }
         val hasNoun = mediaNouns.any { q.contains(it) }
-        val isScriptOrIdea = q.contains("script") || q.contains("idea") || q.contains("prompt") || q.contains("caption") || q.contains("title") || q.contains("hook") || q.contains("plan")
+        val isScriptOrIdea = q.contains("script") || q.contains("idea") || q.contains("prompt") ||
+            q.contains("caption") || q.contains("title") || q.contains("hook") || q.contains("plan") ||
+            q.contains("स्क्रिप्ट") || q.contains("স্ক্রিপ্ট")
         return hasVerb && hasNoun && !isScriptOrIdea
     }
 
@@ -150,8 +159,14 @@ object AiSuperAssistantEngine {
             return@withContext Result.failure(IllegalArgumentException("Enter a message or attach an image."))
         }
 
+        val detectedLang = LanguageDetector.detect(trimmed)
+        val langAwareMessage = if (trimmed.isNotEmpty()) {
+            "[Language Rule: ${detectedLang.replyDirective}]\n\n$trimmed"
+        } else {
+            trimmed
+        }
         val scaledBitmap = attachedImage?.let { scaleDownForUpload(it, 1024) }
-        val contents = buildConversationContents(history, trimmed, scaledBitmap)
+        val contents = buildConversationContents(history, langAwareMessage, scaledBitmap)
 
         // Primary attempt (gemini-4-hydrogen, 25s timeout)
         val primaryBuffer = StringBuilder()
