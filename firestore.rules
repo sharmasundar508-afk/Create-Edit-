@@ -1,0 +1,454 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && !id.matches('.*(/|\\.\\.).*');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'photoUrl',
+          'defaultExportHeight',
+          'defaultExportFps',
+          'autoEnhanceOnExport',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidOptionalString(data, 'photoUrl', 500)
+        && data.defaultExportHeight is int && data.defaultExportHeight in [720, 1080, 1440, 2160]
+        && data.defaultExportFps is int && data.defaultExportFps in [24, 30, 60]
+        && data.autoEnhanceOnExport is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'title',
+          'notes',
+          'aspectRatioId',
+          'totalDurationMs',
+          'clipCount',
+          'audioTrackTitle',
+          'audioVolume',
+          'audioStartOffsetMs',
+          'autoEnhanceExport',
+          'appliedEffects',
+          'lastPlayheadMs',
+          'selectedClipId',
+          'timelinePayload',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.notes is string && data.notes.size() <= 500
+        && data.aspectRatioId is string && data.aspectRatioId.size() >= 1 && data.aspectRatioId.size() <= 30
+        && data.totalDurationMs is int && data.totalDurationMs >= 0 && data.totalDurationMs <= 86400000
+        && data.clipCount is int && data.clipCount >= 0 && data.clipCount <= 100
+        && isValidOptionalString(data, 'audioTrackTitle', 120)
+        && data.audioVolume is number && data.audioVolume >= 0.0 && data.audioVolume <= 2.0
+        && data.audioStartOffsetMs is int && data.audioStartOffsetMs >= 0 && data.audioStartOffsetMs <= 86400000
+        && data.autoEnhanceExport is bool
+        && data.appliedEffects is list && data.appliedEffects.size() <= 25
+        && data.lastPlayheadMs is int && data.lastPlayheadMs >= 0 && data.lastPlayheadMs <= 86400000
+        && isValidOptionalString(data, 'selectedClipId', 128)
+        && data.timelinePayload is string && data.timelinePayload.size() <= 400000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCreatorIdea(data, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'title',
+          'body',
+          'platform',
+          'status',
+          'accentColorHex',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() <= 1000
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 32
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 24
+        && data.accentColorHex is number
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBrandKit(data, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'brandName',
+          'watermarkHandle',
+          'primaryColorHex',
+          'accentColorHex',
+          'cornerPosition',
+          'opacity',
+          'scale',
+          'watermarkEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && data.watermarkHandle is string && data.watermarkHandle.size() <= 60
+        && data.primaryColorHex is number
+        && data.accentColorHex is number
+        && data.cornerPosition is string && data.cornerPosition in ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT']
+        && data.opacity is number && data.opacity >= 0.0 && data.opacity <= 1.0
+        && data.scale is number && data.scale >= 0.5 && data.scale <= 2.0
+        && data.watermarkEnabled is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedTemplate(data) {
+      return data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'title',
+          'description',
+          'category',
+          'aspectRatioId',
+          'durationMs',
+          'appliedEffects',
+          'templatePayload',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 300
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.aspectRatioId is string && data.aspectRatioId.size() >= 1 && data.aspectRatioId.size() <= 30
+        && data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000
+        && data.appliedEffects is list && data.appliedEffects.size() <= 25
+        && data.templatePayload is string && data.templatePayload.size() <= 400000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedPreset(data) {
+      return data.keys().hasOnly([
+          'authorId',
+          'authorName',
+          'title',
+          'presetType',
+          'presetPayload',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.presetType is string && data.presetType in ['COLOR_LUT', 'VFX_PACK', 'GRAPH_CURVE', 'BRAND_STYLE']
+        && data.presetPayload is string && data.presetPayload.size() >= 1 && data.presetPayload.size() <= 60000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrendingTemplate(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'title',
+          'category',
+          'tagline',
+          'aspectRatio',
+          'audioTrackId',
+          'lutPreset',
+          'effectType',
+          'transitionPreset',
+          'popularityLabel',
+          'trendTopic',
+          'headline1',
+          'headline2',
+          'captionHook',
+          'tags',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId',
+          'title',
+          'category',
+          'tagline',
+          'aspectRatio',
+          'audioTrackId',
+          'lutPreset',
+          'effectType',
+          'transitionPreset',
+          'popularityLabel',
+          'trendTopic',
+          'headline1',
+          'headline2',
+          'captionHook',
+          'tags',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 60
+        && data.category is string && data.category in ['REELS', 'YOUTUBE', 'CINEMATIC', 'PROMO', 'VLOG']
+        && data.tagline is string && data.tagline.size() <= 180
+        && data.aspectRatio is string && data.aspectRatio in ['RATIO_9_16', 'RATIO_16_9', 'RATIO_1_1']
+        && data.audioTrackId is string && data.audioTrackId.size() >= 1 && data.audioTrackId.size() <= 50
+        && data.lutPreset is string && data.lutPreset.size() >= 1 && data.lutPreset.size() <= 40
+        && data.effectType is string && data.effectType.size() >= 1 && data.effectType.size() <= 40
+        && data.transitionPreset is string && data.transitionPreset.size() >= 1 && data.transitionPreset.size() <= 40
+        && data.popularityLabel is string && data.popularityLabel.size() >= 1 && data.popularityLabel.size() <= 30
+        && data.trendTopic is string && data.trendTopic.size() <= 80
+        && data.headline1 is string && data.headline1.size() >= 1 && data.headline1.size() <= 40
+        && data.headline2 is string && data.headline2.size() >= 1 && data.headline2.size() <= 40
+        && data.captionHook is string && data.captionHook.size() >= 1 && data.captionHook.size() <= 50
+        && data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId);
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'photoUrl',
+          'defaultExportHeight',
+          'defaultExportFps',
+          'autoEnhanceOnExport',
+          'updatedAt'
+        ])
+        && isValidUserProfile(request.resource.data, userId);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && isValidProject(request.resource.data, userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(projectId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'notes',
+            'aspectRatioId',
+            'totalDurationMs',
+            'clipCount',
+            'audioTrackTitle',
+            'audioVolume',
+            'audioStartOffsetMs',
+            'autoEnhanceExport',
+            'appliedEffects',
+            'lastPlayheadMs',
+            'selectedClipId',
+            'timelinePayload',
+            'updatedAt'
+          ])
+          && isValidProject(request.resource.data, userId);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(projectId);
+      }
+
+      match /creatorIdeas/{ideaId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(ideaId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(ideaId)
+          && isValidCreatorIdea(request.resource.data, userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(ideaId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'body',
+            'platform',
+            'status',
+            'accentColorHex',
+            'updatedAt'
+          ])
+          && isValidCreatorIdea(request.resource.data, userId);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(ideaId);
+      }
+
+      match /brandKits/{kitId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(kitId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(kitId)
+          && isValidBrandKit(request.resource.data, userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(kitId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'brandName',
+            'watermarkHandle',
+            'primaryColorHex',
+            'accentColorHex',
+            'cornerPosition',
+            'opacity',
+            'scale',
+            'watermarkEnabled',
+            'updatedAt'
+          ])
+          && isValidBrandKit(request.resource.data, userId);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(kitId);
+      }
+    }
+
+    match /sharedTemplates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(templateId)
+        && request.resource.data.authorId == request.auth.uid
+        && isValidSharedTemplate(request.resource.data);
+
+      allow update: if isSignedIn()
+        && isValidId(templateId)
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'authorName',
+          'title',
+          'description',
+          'category',
+          'aspectRatioId',
+          'durationMs',
+          'appliedEffects',
+          'templatePayload',
+          'updatedAt'
+        ])
+        && isValidSharedTemplate(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && isValidId(templateId)
+        && resource.data.authorId == request.auth.uid;
+    }
+
+    match /sharedPresets/{presetId} {
+      allow get: if isSignedIn() && isValidId(presetId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(presetId)
+        && request.resource.data.authorId == request.auth.uid
+        && isValidSharedPreset(request.resource.data);
+
+      allow update: if isSignedIn()
+        && isValidId(presetId)
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'authorName',
+          'title',
+          'presetType',
+          'presetPayload',
+          'updatedAt'
+        ])
+        && isValidSharedPreset(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && isValidId(presetId)
+        && resource.data.authorId == request.auth.uid;
+    }
+
+    match /trendingTemplates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(templateId)
+        && request.resource.data.authorId == request.auth.uid
+        && isValidTrendingTemplate(request.resource.data);
+
+      allow update: if isSignedIn()
+        && isValidId(templateId)
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'tagline',
+          'aspectRatio',
+          'audioTrackId',
+          'lutPreset',
+          'effectType',
+          'transitionPreset',
+          'popularityLabel',
+          'trendTopic',
+          'headline1',
+          'headline2',
+          'captionHook',
+          'tags',
+          'updatedAt'
+        ])
+        && isValidTrendingTemplate(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && isValidId(templateId)
+        && resource.data.authorId == request.auth.uid;
+    }
+  }
+}

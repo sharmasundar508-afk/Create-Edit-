@@ -1,0 +1,6 @@
+{
+  "name": "Create Edit",
+  "description": "Mobile video editor with 520+ GPU effects, 2,306 Pro FX Vault presets across 7 categories, 231 transitions, RGB curves, LUTs, chroma key, masks, keyframes, beat sync, 3D Studio, 10 Indian + English captions, and 4K export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

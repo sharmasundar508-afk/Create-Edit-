@@ -1,0 +1,482 @@
+{
+  "entities": {
+    "UserCloudProfile": {
+      "title": "UserCloudProfile",
+      "description": "Online creator account profile and default 4K 60fps auto-enhanced export preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this creator profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator display name shown in the CapCut-style home hub."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional Google account avatar URL."
+        },
+        "defaultExportHeight": {
+          "type": "integer",
+          "description": "Preferred export vertical resolution (720, 1080, 1440, or 2160)."
+        },
+        "defaultExportFps": {
+          "type": "integer",
+          "description": "Preferred export frame rate (24, 30, or 60)."
+        },
+        "autoEnhanceOnExport": {
+          "type": "boolean",
+          "description": "Whether CapCut-style automatic quality enhancement runs during export."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the creator profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the creator profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "defaultExportHeight",
+        "defaultExportFps",
+        "autoEnhanceOnExport",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStudioProject": {
+      "title": "CloudStudioProject",
+      "description": "Cloud-synced Techie Rai video & photo editing project with serialized timeline tracks, quality enhancement settings, transitions, keyframes, PiP overlays, and animated titles.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title displayed in the home hub and editor top bar."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional creator notes for this edit."
+        },
+        "aspectRatioId": {
+          "type": "string",
+          "description": "Canvas aspect ratio identifier (original, 9_16, 16_9, 1_1, 4_5)."
+        },
+        "totalDurationMs": {
+          "type": "integer",
+          "description": "Total edited timeline duration in milliseconds."
+        },
+        "clipCount": {
+          "type": "integer",
+          "description": "Number of main timeline clips."
+        },
+        "audioTrackTitle": {
+          "type": "string",
+          "description": "Optional attached background music track title."
+        },
+        "audioVolume": {
+          "type": "number",
+          "description": "Background music gain multiplier (0.0 to 2.0)."
+        },
+        "audioStartOffsetMs": {
+          "type": "integer",
+          "description": "Background audio sync start offset in milliseconds."
+        },
+        "autoEnhanceExport": {
+          "type": "boolean",
+          "description": "Whether CapCut-style auto quality enhancement is active for this project."
+        },
+        "appliedEffects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Summary labels of active filters, quality enhancements, transitions, and overlays."
+        },
+        "lastPlayheadMs": {
+          "type": "integer",
+          "description": "Last playhead position in milliseconds for instant cloud resume."
+        },
+        "selectedClipId": {
+          "type": "string",
+          "description": "Optional active clip identifier."
+        },
+        "timelinePayload": {
+          "type": "string",
+          "description": "Bounded JSON serialization of timeline clips, enhancements, overlays, titles, keyframes, and audio automation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was last synced to the cloud."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "notes",
+        "aspectRatioId",
+        "totalDurationMs",
+        "clipCount",
+        "audioVolume",
+        "audioStartOffsetMs",
+        "autoEnhanceExport",
+        "appliedEffects",
+        "lastPlayheadMs",
+        "timelinePayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedTemplate": {
+      "title": "SharedTemplate",
+      "description": "Community-shared Create Edit video template containing timeline presets, color grades, text styles, and adjustment layers.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who published this template."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the template creator."
+        },
+        "title": {
+          "type": "string",
+          "description": "Template title displayed in the community browser."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short description of the template style and effects."
+        },
+        "category": {
+          "type": "string",
+          "description": "Template category (e.g., Reels, Vlog, Cinematic, Glitch, Lyrics)."
+        },
+        "aspectRatioId": {
+          "type": "string",
+          "description": "Canvas aspect ratio identifier (original, 9_16, 16_9, 1_1, 4_5)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Template timeline duration in milliseconds."
+        },
+        "appliedEffects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Summary labels of included effects, LUTs, and text styles."
+        },
+        "templatePayload": {
+          "type": "string",
+          "description": "Bounded JSON serialization of non-private template presets, text overlays, adjustment layers, and effects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the template was published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the template was last updated."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "title",
+        "description",
+        "category",
+        "aspectRatioId",
+        "durationMs",
+        "appliedEffects",
+        "templatePayload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreatorIdea": {
+      "title": "CreatorIdea",
+      "description": "Cloud-synced creator idea note and hook card stored in the Creator Hub sticky board.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short idea or video concept title."
+        },
+        "hookScript": {
+          "type": "string",
+          "description": "Opening hook or script notes for the reel."
+        },
+        "platformTag": {
+          "type": "string",
+          "description": "Target platform such as Reels, Shorts, or YouTube."
+        },
+        "status": {
+          "type": "string",
+          "description": "Production stage: Idea, Filming, Editing, or Ready."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "title", "hookScript", "platformTag", "status", "createdAt", "updatedAt"]
+    },
+    "BrandKit": {
+      "title": "BrandKit",
+      "description": "Creator's cloud-synced optional handle watermark, brand colors, and typography kit.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Creator or channel brand name."
+        },
+        "handleText": {
+          "type": "string",
+          "description": "Optional @handle watermark text."
+        },
+        "watermarkEnabled": {
+          "type": "boolean",
+          "description": "Whether the creator's custom handle badge is enabled."
+        },
+        "watermarkCorner": {
+          "type": "string",
+          "description": "Corner placement: TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT."
+        },
+        "watermarkOpacity": {
+          "type": "number",
+          "description": "Watermark opacity between 0.1 and 1.0."
+        },
+        "primaryColorHex": {
+          "type": "integer",
+          "description": "Primary brand ARGB color hex."
+        },
+        "accentColorHex": {
+          "type": "integer",
+          "description": "Accent brand ARGB color hex."
+        },
+        "preferredFontId": {
+          "type": "string",
+          "description": "Preferred title font identifier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "brandName", "handleText", "watermarkEnabled", "watermarkCorner", "watermarkOpacity", "primaryColorHex", "accentColorHex", "preferredFontId", "updatedAt"]
+    },
+    "SharedPreset": {
+      "title": "SharedPreset",
+      "description": "VN-style cloud QR color grade, LUT, curve, and VFX preset shareable via short CEQR code.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who published this QR preset."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the publishing creator."
+        },
+        "title": {
+          "type": "string",
+          "description": "Preset title shown when scanned or imported."
+        },
+        "category": {
+          "type": "string",
+          "description": "Preset category such as Color & LUT, Graph Curve, or VFX."
+        },
+        "shareCode": {
+          "type": "string",
+          "description": "Short QR share code (e.g., CEQR:AB12CD)."
+        },
+        "presetPayload": {
+          "type": "string",
+          "description": "JSON payload encoding color grade, filter, bezier curve, and particle settings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "authorName", "title", "category", "shareCode", "presetPayload", "createdAt", "updatedAt"]
+    },
+    "TrendingTemplate": {
+      "title": "TrendingTemplate",
+      "description": "Auto-generated viral trend starter template derived from live online trend signals and synced across signed-in devices.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator session that published the auto-trend blueprint."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise template name (1-60 chars)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Template category enum: REELS, YOUTUBE, CINEMATIC, PROMO, or VLOG."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short 1-sentence description of vibe, music, and visual FX."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "description": "Aspect ratio enum: RATIO_9_16, RATIO_16_9, or RATIO_1_1."
+        },
+        "audioTrackId": {
+          "type": "string",
+          "description": "Built-in royalty-free audio track ID."
+        },
+        "lutPreset": {
+          "type": "string",
+          "description": "ColorLutPreset enum name."
+        },
+        "effectType": {
+          "type": "string",
+          "description": "VideoEffectType enum name including 4D and GPU effects."
+        },
+        "transitionPreset": {
+          "type": "string",
+          "description": "TransitionPreset enum name."
+        },
+        "popularityLabel": {
+          "type": "string",
+          "description": "Short badge such as Live Trend or Auto Hot."
+        },
+        "trendTopic": {
+          "type": "string",
+          "description": "Live online trend signal topic that inspired this template."
+        },
+        "headline1": {
+          "type": "string",
+          "description": "Scene 1 headline text."
+        },
+        "headline2": {
+          "type": "string",
+          "description": "Scene 2 headline text."
+        },
+        "captionHook": {
+          "type": "string",
+          "description": "Animated title hook text."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 10 search keyword tags."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "authorId",
+        "title",
+        "category",
+        "tagline",
+        "aspectRatio",
+        "audioTrackId",
+        "lutPreset",
+        "effectType",
+        "transitionPreset",
+        "popularityLabel",
+        "trendTopic",
+        "headline1",
+        "headline2",
+        "captionHook",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserCloudProfile"
+      },
+      "description": "Private creator profile and cloud export/enhancement preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/CloudStudioProject"
+      },
+      "description": "Private real-time cloud-synced editing projects owned by the authenticated user."
+    },
+    "/users/{userId}/creatorIdeas/{ideaId}": {
+      "schema": {
+        "$ref": "#/entities/CreatorIdea"
+      },
+      "description": "Private Creator Hub sticky idea cards owned by the authenticated user."
+    },
+    "/users/{userId}/brandKits/{kitId}": {
+      "schema": {
+        "$ref": "#/entities/BrandKit"
+      },
+      "description": "Private cloud Brand Kit & optional custom creator watermark preferences."
+    },
+    "/sharedTemplates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/SharedTemplate"
+      },
+      "description": "Community-shared Create Edit templates readable by signed-in users and writable only by the publishing author."
+    },
+    "/sharedPresets/{presetId}": {
+      "schema": {
+        "$ref": "#/entities/SharedPreset"
+      },
+      "description": "VN-style cloud QR presets readable by signed-in users and writable only by the publishing author."
+    },
+    "/trendingTemplates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/TrendingTemplate"
+      },
+      "description": "Auto-synced live trending starter template blueprints readable by signed-in users and writable only by the publishing author."
+    }
+  }
+}
